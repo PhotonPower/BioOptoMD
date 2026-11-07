@@ -53,3 +53,11 @@ mit λ = 1 nur qualitativ (OQ-29): Je Perle ist die Wand ≈ 5 kJ/mol tief, eine
 bindet mit Hunderten kJ/mol und löst sich auch bei 370 K praktisch nicht. Die Klassenanteile spiegeln
 dann Startorientierung und Kinetik des ersten Kontakts, kein Gleichgewicht; `summary.json` zählt
 die Desorptionsereignisse je Walker als Indikator. Decke und Reibung: OQ-31.
+
+Ergebnis des Laufs 4 × 8 × 2 µs (2026-11-07): Bei 300 K liegen in der zweiten Hälfte alle vier
+Leitern zu 100 % „flach“ (beide Fab + Fc, ≈ 200 Kontakte); teiladsorbierte Orientierungen gehen
+ohne Desorption in „flach“ über. Über den ganzen Lauf gab es nur 10 Desorptionen bei 32 Walkern,
+obwohl die Walker die Leiter gut durchlaufen (2620 Rundläufe). Die Orientierung ist damit bei
+λ = 1 nicht ergodisch; „flach“ ist eine Folge der unkalibrierten Wand, keine Vorhersage (Neulauf
+nach OQ-29). Ein Walker erreicht die Oberfläche in 2 µs nie: Bei γ = 1/ps diffundiert das ganze
+IgG nur mit ≈ 17 µm²/s (OQ-31).
