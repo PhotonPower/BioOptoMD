@@ -2,7 +2,7 @@
 
 > Diese Datei wird am Ende **jeder** Arbeitssitzung aktualisiert (AGENTS.md §2.4).
 
-**Aktive Phase:** 11 – Coarse-Grained (ADR 0017, Branch `phase-11/cg-adr`, lokal), 11.1–11.3 abgenommen 2026-11-06, 11.4 (IgG über Gold, REMD) umgesetzt, Abnahme offen, 11.5 Stufe 1b (gemischte Auflösung) abgenommen 2026-11-07; OQ-29 entschieden (CG-Wandtabelle direkt, sauberes Gold). Phase 10 vollständig abgenommen; Phasen 9.4–9.7 abgenommen 2026-11-06 (9.6 mit gesenktem Kriterium ≥ 1.10×, OQ-19).
+**Aktive Phase:** 11 – Coarse-Grained (ADR 0017, Branch `phase-11/cg-adr`, lokal), 11.1–11.3 abgenommen 2026-11-06, 11.4 (IgG über Gold, REMD) abgenommen 2026-11-07, 11.5 Stufe 1b (gemischte Auflösung) abgenommen 2026-11-07; OQ-29 entschieden (CG-Wandtabelle direkt, sauberes Gold). Phase 10 vollständig abgenommen; Phasen 9.4–9.7 abgenommen 2026-11-06 (9.6 mit gesenktem Kriterium ≥ 1.10×, OQ-19).
 Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Reihenfolge des Stapels).
 **Phase 9.3 (GB-neck2) abgenommen** am 2026-11-05, ADR 0012 und Abnahmekriterien bestätigt.
 **Phase 9.2 (Replica Exchange) abgenommen** am 2026-11-05, ADR 0011 und Abnahmekriterien bestätigt.
@@ -61,7 +61,7 @@ Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Rei
   - Nebenbefund: `test_phase7::test_end_to_end_biosensor` prüfte seit dem Review 10.0 noch n_w = 1.333
     statt `N_WATER` des Beispiels (1.3317); korrigiert (eigener Commit). Der slow-Test war damit seit
     dem Review 10.0 rot, die Abnahmen 10.0–10.6 liefen ohne vollen `pytest`-Lauf.
-- 11.4 (umgesetzt 2026-11-07, Abnahme offen): `examples/igg_on_gold` – CG-IgG 1IGT (1316 Perlen, 7 Domänen, Gelenk ohne
+- 11.4 (abgenommen 2026-11-07, Commit e98ffa3): `examples/igg_on_gold` – CG-IgG 1IGT (1316 Perlen, 7 Domänen, Gelenk ohne
   Domäne, 17 Disulfide) über Gold mit λ je Residuum, Bildladungen, Decke bei 30 nm (halbharmonisch
   über `add_voxel_grid`), 4 REMD-Leitern × 8 T (300–370 K), Δt = 20 fs, fortsetzbar (bitgleich
   geprüft). Durchsatz 9.7 µs/Tag je Replica (8 Replicas) bzw. 4.6 µs/Tag (32 Replicas);
@@ -444,8 +444,9 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
   Structs unterschiedlich aus. Vor dem Push mit beiden prüfen oder Kommentare über die Member setzen.
 
 ## Nächster konkreter Schritt
-1. Phase 11.4 zur Abnahme vorlegen (Produktionslauf ausgewertet, s. o.); danach PR #22 aus dem
-   Entwurf holen (nur auf Anfrage).
+1. PR #22 aus dem Entwurf holen (nur auf Anfrage). Lange Läufe (OQ-29 Stufen A–D, IgG-Neulauf)
+   nur auf einem Server (Projektinhaber 2026-11-07); auf dem Entwicklungsrechner nur kurze Tests.
+   Dafür Skripte serverfertig vorbereiten (fortsetzbar, Ausgabe in ein Verzeichnis).
 2. OQ-29: Kalibrierung der CG-Wand nach OPEN_QUESTIONS §OQ-29; Stufe 0 erledigt, als Nächstes
    Stufe A (Ace-Phe-NMe, λ_atom) bei freier GPU, vorher Durchsatztest mit vielen kleinen Replicas.
 3. Abnahme-Commits 9.4/9.6 sind lokal per Merge durch den Stapel übernommen (#15 → … → #21 →
@@ -504,3 +505,4 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 | 2026-11-07 | Claude Opus 5.5 | 11.5 Stufe 1b gemischte Auflösung (522154b), Review umgesetzt; Recherche/Plan OQ-29 (CG-Wand schwächer als Literatur). |
 | 2026-11-07 | Projektinhaber | 11.5 abgenommen; OQ-29: CG-Wandtabelle je Residuum direkt setzen (Nachtrag ADR 0017), Ziel sauberes Gold; OQ-32 neu. |
 | 2026-11-07 | Claude Opus 5.5 | OQ-29 Stufe 0 (Umbrella/WHAM, 904a91f), Review umgesetzt; IgG-Produktionslauf 2 µs ausgewertet (300 K: 100 % flach, 10 Desorptionen, Orientierung nicht ergodisch bei λ = 1). |
+| 2026-11-07 | Projektinhaber | 11.4 abgenommen; lange Läufe künftig auf einem Server, lokal nur kleine Tests. |
