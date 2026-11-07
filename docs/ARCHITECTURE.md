@@ -138,6 +138,21 @@ lassen Padding-Atome unverändert. Test-Hooks ohne Produktionsphysik liegen in `
   oben/unten), strukturiertes Tetraedernetz aus `hpfem.box`, ε je Tetraeder über `set_cell`,
   |E|² über `Scattering3D.sample` (Phase 10.5).
 
+### 3.7 Coarse-Grained (Phase 11, ADR 0017)
+
+- `BondedForce`: `angle_form` (1 = kosinus-harmonisch) und `pair_form` (1 = Gō 12-10).
+- `biooptomd.cg.enm_go_from_pdb`: PDB → `CGModel` (SystemSpec mit Perlen am Cα, Kette, elastisches
+  Netz je Domäne ohne Ausschlüsse, Gō-Kontakte zwischen Domänen als Paarterme, Ladungen je Residuum,
+  Optik-Typ je Residuenname mit α′/v per Summenregel); weiter mit `builder.build_context`
+  (`types=model.types`).
+- Wand und Bildladungen wie atomistisch: `surface.wall_table(material, info.lj_table,
+  cg.solvent_scale(model, lam))` (Oberflächen-Typ = Optik-Typ, λ je Residuenname, OQ-29) und
+  `builder.add_image_charges` mit den Perlenladungen.
+- Gemischte Auflösung (Stufe 1b): `cg.mixed_resolution(spec, optics, model)` → `MixedSystem`
+  (SystemSpec: erst Atome, dann Perlen; Typen atomistisch unverändert, Perlentypen dahinter);
+  LJ Atom–Perle nach Lorentz-Berthelot aus der Paartabelle (OQ-28), nur Debye-Hückel; Wand-λ über
+  `cg.mixed_solvent_scale`, Zeitschritt nach dem atomistischen Teil.
+
 ## 4. Module
 
 | Verzeichnis | Inhalt | Phase |
@@ -148,7 +163,7 @@ lassen Padding-Atome unverändert. Test-Hooks ohne Produktionsphysik liegen in `
 | `src/nonbonded/` | `TiledAllPairs` (LJ + Debye-Hückel, Exclusion-Bitmasken, Tile-Vorauswahl), `TiledGeneralizedBorn` (LJ + Coulomb + GB-OBC2, ADR 0010), gemeinsame Bausteine `tile_common.cuh`; später `CellList` | 4, 8, 9 |
 | `src/observers/` | `DipoleAndDistanceTracker`, `FRETTracker`, `RefractiveIndexProfiler` | 6 |
 | `src/bindings/` | nanobind-Modul `_core`, DLPack-Export | 1 ff. |
-| `python/biooptomd/` | `units`, `builder`, `simulation`, `observers`, `io`, `analysis` | 1 ff. |
+| `python/biooptomd/` | `units`, `builder`, `simulation`, `observers`, `io`, `analysis`, `umbrella` (Umbrella in z + WHAM, OQ-29) | 1 ff. |
 | `tests/python/` | pytest, Marker `gpu`, `slow`, `reference` | alle |
 | `tests/cpp/` | GoogleTest für Host-Logik, die ohne Python testbar sein soll | optional |
 | `tests/reference/` | NumPy-Referenzimplementierungen, OpenMM-Generatoren | alle |

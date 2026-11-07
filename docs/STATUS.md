@@ -2,7 +2,7 @@
 
 > Diese Datei wird am Ende **jeder** Arbeitssitzung aktualisiert (AGENTS.md §2.4).
 
-**Aktive Phase:** 10 – MD ↔ FEM-Kopplung (Branch `phase-10/md-fem`, lokal), 10.0–10.4 abgenommen 2026-11-06, 10.5 (3D-hp-FEM-Adapter) abgenommen 2026-11-06, 10.6 (REMD im Treiber) abgenommen 2026-11-06, Phase 10 vollständig; offen 9.4 (Hairpin-Lauf (b)) und 9.6 (Schlussmessung). Phasen 9.5 und 9.7 abgenommen 2026-11-06.
+**Aktive Phase:** 11 – Coarse-Grained (ADR 0017, Branch `phase-11/cg-adr`, lokal), 11.1–11.3 abgenommen 2026-11-06, 11.4 (IgG über Gold, REMD) abgenommen 2026-11-07, 11.5 Stufe 1b (gemischte Auflösung) abgenommen 2026-11-07; OQ-29 entschieden (CG-Wandtabelle direkt, sauberes Gold). Phase 10 vollständig abgenommen; Phasen 9.4–9.7 abgenommen 2026-11-06 (9.6 mit gesenktem Kriterium ≥ 1.10×, OQ-19).
 Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Reihenfolge des Stapels).
 **Phase 9.3 (GB-neck2) abgenommen** am 2026-11-05, ADR 0012 und Abnahmekriterien bestätigt.
 **Phase 9.2 (Replica Exchange) abgenommen** am 2026-11-05, ADR 0011 und Abnahmekriterien bestätigt.
@@ -25,6 +25,100 @@ Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Rei
 
 - Phase 5 (PR #5): HMR, SHAKE/RATTLE auf H-Bindungen, N_dof. Abgenommen 2026-11-03; Nacharbeit nach
   Review siehe unten.
+
+## Phase 11 – Coarse-Grained: ADR 0017 (Accepted 2026-11-06), Branch `phase-11/cg-adr`
+- Vorschlag: CG-Rahmen auf den vorhandenen Kerneln; Stufe 1 Antikörper als Cα-ENM/Gō
+  (Debye-Hückel, Wand, Bildladungen, Optik per Summenregel), neu nur kosinus-harmonische Winkel
+  und wählbare Paarform; Stufe 2 CG-Aptamere nach OQ-27; kein explizites MARTINI. Offen:
+  OQ-27/28/29. Phase-10-PRs #19–#21 gepusht (gestapelt auf #18).
+- 11.1: `BondedForce` mit `angle_form` (kosinus-harmonisch) und `pair_form` (12-10 Gō); Tests gegen
+  FP64-Referenz (rel. 1e-5, Referenz gegen finite Differenzen), θ → 0/π endlich.
+- 11.2: `biooptomd.cg.enm_go_from_pdb` (Ubiquitin 1UBQ als Testeingabe). Review umgesetzt: Cα-Winkel
+  (kosinus-harmonisch, auch im Gelenk), Disulfide als Bindungen, Lückenwarnung, je Kette eine Domäne
+  als Default, Protonierungs-Aliase/MSE, H₂O am C-Terminus (Masse = Summenformel exakt), go_form.
+  Gegen OpenMM je Term (σ = 0.015 nm): Bindungen+Winkel 1.1e-6, Gō 5.5e-6, Nonbonded 8.9e-7 der
+  jeweiligen RMS-Kraft. Frühere Begründung im Test (Gō-Auslöschung) war falsch: der absolute
+  Fehler kam aus den steifen Kettenbindungen (FP32-Rundung von r · k). OQ-30 (CG-Parameter).
+- 11.3: Wand und Bildladungen für Perlen: `cg.solvent_scale(model, lam)` (λ je Residuenname,
+  Oberflächen-Typ = Optik-Typ, OQ-29 unkalibriert) für `surface.wall_table`; Bildladungen über
+  `builder.add_image_charges` unverändert. Tests:
+  - `test_cg_wall_image`: Gold 9-3 + Bilder gegen NumPy, je Term getrennt (Wand ≤ 1.7e-7, Bild
+    ≤ 3.1e-6 der RMS-Kraft des Terms), Energien rel. 1e-5; λ-Mapping inkl. „GLY+H2O“.
+  - `test_enm_fluctuations_vs_anm`: Ubiquitin-Kern 1–72 (Ende 73–76 im 0.9-nm-Netz nicht starr,
+    7. Nullmode), 30 K: MD/ANM 1.010, Korrelation 0.99994. Bei 300 K ist das reine Zentralkraftnetz
+    stark anharmonisch (MD/ANM 1.63, Korrelation 0.85; Median je Perle 1.16, wenige Schleifenperlen
+    bis 4.8), Befund zu OQ-30. Test bei 30 K vom Projektinhaber am 2026-11-06 bestätigt.
+  - `test_cg_nve`: Drift je 100 ps 0.5–1.0e-5 (10 fs) bzw. 1.2–2.9e-5 (20 fs) · E_kin, über 1 ns
+    bestimmt; über nur 100 ps ist die Regression bei 20 fs zu verrauscht (≈ 1e-4). Fluktuation
+    0.2e-3 (10 fs) bzw. 0.76–0.81e-3 (20 fs) < 1e-3 · E_kin wie atomistisch. Messfenster 1 ns statt
+    100 ps vom Projektinhaber am 2026-11-06 bestätigt (wie Phase 3 am 2026-11-03).
+  - `test_cg_optics_sum_rule`: Σ α′, v der Perlen = atomistisches 1UBQ + H (1231 Atome) rel. 1e-6;
+    n(z)-Profilabweichung zum Kontrast 5.4 % / 2.9 % / 1.3 % bei w = 0.2 / 0.5 / 1.0 nm; Engine-Pfad
+    (Kontext mit `types=model.types` → Profiler) gleich dem NumPy-Histogramm.
+  - Review (unabhängiger Agent): kein hoher Befund; umgesetzt: Fluktuationskriterium im NVE-Test,
+    Wand/Bild getrennt geprüft, λ-Prüfung (0, 1] inkl. NaN in `solvent_scale` und `wall_table`,
+    Engine-Pfad im Optiktest, Integraltoleranz 2e-3 begründet, n_w aus `OPTICS_TARGETS`.
+  - Nebenbefund: `test_phase7::test_end_to_end_biosensor` prüfte seit dem Review 10.0 noch n_w = 1.333
+    statt `N_WATER` des Beispiels (1.3317); korrigiert (eigener Commit). Der slow-Test war damit seit
+    dem Review 10.0 rot, die Abnahmen 10.0–10.6 liefen ohne vollen `pytest`-Lauf.
+- 11.4 (abgenommen 2026-11-07, Commit e98ffa3): `examples/igg_on_gold` – CG-IgG 1IGT (1316 Perlen, 7 Domänen, Gelenk ohne
+  Domäne, 17 Disulfide) über Gold mit λ je Residuum, Bildladungen, Decke bei 30 nm (halbharmonisch
+  über `add_voxel_grid`), 4 REMD-Leitern × 8 T (300–370 K), Δt = 20 fs, fortsetzbar (bitgleich
+  geprüft). Durchsatz 9.7 µs/Tag je Replica (8 Replicas) bzw. 4.6 µs/Tag (32 Replicas);
+  Austauschakzeptanz ≈ 0.3. Tests: `test_igg_example` (Modell, Startorientierungen, Decke Energie
+  und Kraft, REMD-Lauf, Klassen), `test_igg_example_analyse` (synthetisch), `test_igg_example_resume`
+  (Fortsetzen über `main` bitgleich). Produktionslauf 4 × 8 × 2 µs gestartet 2026-11-06.
+  Review (unabhängiger Agent): kein hoher Befund; umgesetzt: Hinweis auf irreversible Adsorption
+  bei λ = 1 (Klassenanteile kein Gleichgewicht) und Desorptionsereignisse je Walker in summary.json,
+  Kraft der Decke getestet, Fortsetzen und `analyse` getestet, OQ-31 (Decke, Reibung), erste
+  Adsorption nach Klassendefinition, ⟨cos⟩ auch nur über adsorbierte Frames, Typ 0 ohne Decke,
+  Herkunft/Filter der PDB-Datei, Doku.
+  Ergebnis Produktionslauf (4 × 8 × 2 µs, beendet 2026-11-07, Exit 0, Statuswort 0; ungestört
+  3.7–4.1 µs/Tag je Replica neben anderen GPU-Jobs; Rohdaten im Scratchpad, nicht im Repo):
+  Alle vier Leitern bei 300 K in der zweiten Hälfte zu 100 % adsorbiert und zu 100 % „flach“
+  (beide Fab + Fc aufliegend, ≈ 200 Kontakte, Schwerpunkt 1.7 nm über z_top). Erste Adsorption je
+  Leiter nach 2–11 ns, je Walker aber erst nach 2 ns bis 1.15 µs; ein Walker (Leiter 4) erreicht
+  die Oberfläche in 2 µs nie (Schwerpunkt stets > 10 nm): Diffusion des ganzen IgG bei γ = 1/ps
+  nur D = k_BT/(M γ) ≈ 17 µm²/s, ≈ 2.3× langsamer als der Richtwert in OQ-31, also ≈ 8 nm in z
+  in 2 µs. REMD sortiert ihn in den heißen
+  Zustand (66 % der Zeit bei 370 K); er stellt den Großteil der 25 % desorbiert bei 370 K
+  (je Temperatur, 2. Hälfte, adsorbiert: ≥ 99.9 % bis 348 K, 96 % bei 359 K, 75 % bei 370 K). In
+  der ersten Hälfte bei 300 K 1.2 % desorbiert, 1.1 % „Fc unten“, 2.4 % „Fab unten“, 5 % seitlich,
+  90 % flach: Teiladsorbierte Orientierungen gehen ohne Desorption in „flach“ über (0–12
+  Klassenwechsel je Walker), „flach“ ist absorbierend. Desorptionen über den ganzen Lauf nur 10 bei
+  32 Walkern (64 µs gesamt), alle bei 328–370 K, fünf davon in den ersten 90 ns, danach drei
+  Walker bei 348–370 K mit Readsorption nach 0.1–0.5 ns; die Walker laufen gut durch die Leiter
+  (2620 Rundläufe 300 → 370 → 300 K, Akzeptanz 0.16–0.32). Lesart (ASSUMPTION(OQ-29), λ = 1
+  unkalibriert): Die Temperaturleiter mischt, der Orientierungsraum nicht; „flach“ ist eine Folge
+  der unkalibrierten, additiven Wand (Hunderte kJ/mol je aufliegender Domäne), keine Vorhersage.
+  Neulauf nach der Kalibrierung (OQ-29 Stufe 6, OQ-32); dort Reibung bzw. Startabstand so wählen,
+  dass alle Walker die Oberfläche erreichen (OQ-31). `summary.json` mit der aktuellen `analyse`
+  aus `series.npz` neu berechnet (Desorptionen je Walker).
+- 11.5 Stufe 1b (abgenommen 2026-11-07, Commit 522154b): gemischte Auflösung nach ADR 0017 Punkt 5.
+  `cg.mixed_resolution(spec, optics, model, bead_shift_nm)` hängt ein atomistisches System und ein
+  CG-Modell aneinander (Perlenindizes verschoben, Winkel-/Paarform je Teil, keine Ausschlüsse
+  Atom–Perle, LJ Atom–Perle nach Lorentz-Berthelot über `lj_type_table`, ASSUMPTION(OQ-28)),
+  Optik-/Oberflächen-Typen aneinandergehängt; `cg.mixed_solvent_scale` (λ atomistisch und je
+  Residuum). Nur Debye-Hückel (Perlen ohne GB-Parameter). Tests:
+  - `test_mixed_resolution`: 12-nt-Strang (OL15) + CG-Ubiquitin (2 Domänen, Gō, Perlen um 0.02 nm
+    gestört, damit die kovalenten Perlenterme wirken) über Gold mit Wand und Bildern, zwei κ:
+    Energie je Term rel. 1e-5; Kraft gegen die größte RMS-Kraft eines kovalenten bzw. des
+    Nonbonded-Terms (Kriterium 1e-4 und FP32-gerundete kovalente Parameter in der Referenz wie im
+    Gesamtsystemtest Phase 4). Verlauf: erster Lauf gegen die RMS der Gesamtkraft (38 statt
+    192 kJ/mol/nm) mit FP64-Parametern 2.1e-4, mit FP32-Parametern ≈ 1.5e-4, gegen die
+    Phase-4-Skala 3.0e-5 (nach Störung der Perlen 2.1e-5). Ursache: FP32-Rundung der großen, sich
+    fast aufhebenden kovalenten Einzelkräfte im Strang; die Kräfte auf die Perlen (ohne diese
+    Beiträge) liegen bei 6.9e-7 ihrer eigenen RMS-Kraft, die Atom–Perle-Wechselwirkung allein
+    (Kontext minus Teile, kovalente k = 0) bei ≤ 2.3e-5 ihrer RMS-Kraft. Padding ohne Kraft,
+    Fehlerpfade, GB-Warnung. Dynamiktest aus der nativen Perlenstruktur.
+  - Review (unabhängiger Agent): kein hoher Befund; umgesetzt: Perlen gestört (kovalente Perlenterme
+    in der Kraft geprüft) und Perlenkräfte gegen ihre eigene RMS-Kraft, Kraftskala nur über
+    kovalent/Nonbonded wie Phase 4, Verlauf der Kraftskala dokumentiert, ROADMAP-Text (4 fs ist
+    Langevin-Stabilität), GB-Warnung, Grenzen von Lorentz-Berthelot in OQ-28 und im Docstring,
+    Padding, Fehlerpfade, Docstrings, leere Indexlisten (0,), begrenzte Schleife im Testaufbau.
+  - `test_mixed_resolution_dynamics`: NVE 1 fs/10 ps Drift 2.8e-5 bzw. 5.6e-5 kJ/mol/ps je
+    Teilchen, Fluktuation 0.7–0.8e-3 · E_kin (Kriterien Phase 4); 4 fs mit HMR/Constraints,
+    Langevin, Anker, 100 ps stabil.
 
 ## Phase 10.6 – Replica Exchange im Treiber: abgenommen 2026-11-06, Branch `phase-10/coupling-remd`
 - `SelfConsistentOptics(remd=..., exchange_steps=..., target_states=...)`: Zyklen mit Austausch,
@@ -108,7 +202,7 @@ Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Rei
     ζ_raw statt dζ < 1, Doku. Nicht umgesetzt: Reduktion im letzten Schritt von `step(n)` lazy machen
     (eine kleine Reduktion je `step()`-Aufruf, vernachlässigbar).
 
-## Phase 9.6 – Tile-Paarliste (ADR 0014 inkl. Rev. 1 Accepted), implementiert; Abnahme später (OQ-19)
+## Phase 9.6 – Tile-Paarliste (ADR 0014 inkl. Rev. 1 Accepted): abgenommen 2026-11-06 (Kriterium ≥ 1.10×, OQ-19)
 - Vorab-Messung 1 × 20 k: räumliche Sortierung bringt nichts (Atomreihenfolge 13.3 % lebende
   Tile-Paare, Morton 14.7 %) ⇒ Tile-Paarliste statt Cell-List (Projektinhaber 2026-11-06).
 - Implementiert: Listenaufbau (Thread je Tile-Paar, warpweise Atomics), persistenter Kernel je
@@ -329,6 +423,38 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
   das Phase-4-Testsystem nutzt noch OL15 ohne Fluorophor.
 - Build auf der RTX 6000 Ada (laut PR #8: conda-forge-Workaround ohne Anaconda-ToS, CUDA 12.6, Python 3.12)
   ist mit dem leeren Modul belegt; Kontrolllauf der Phasen-Tests dort steht aus.
+- OQ-29 Stufen A/B vorbereitet (2026-11-07, Läufe auf dem Server): `examples/oq29_calibration`
+  – `residue_pmf.py` (Ace-X-NMe für 22 Residuen aus NeRF-Rückgrat + `pdbfixer` + `Modeller`,
+  ff14SB + GBn2, Aufbau bitgleich: Seeds und Reference-Plattform; Umbrella auf den Cα,
+  0.20–3.00 nm, 57 Fenster × 3 Starts; Startstruktur in `peptide.npz`, fortsetzbar),
+  `analyse_pmf.py` (WHAM je Start, Schwanz W = a + b/z³ über 2.2–2.9 nm, da die 9-3-Wand für ein
+  Peptid bei 2–3 nm noch ≈ 0.1–1 kJ/mol tief ist; K mit analytischem Rest bis ∞), `SERVER.md`
+  (Auftrag für den Agenten auf der RTX 6000 Ada). Tests `test_oq29_example.py`: Aufbau aller 22
+  Residuen (Atomzahl, Ladung, Cα, keine Überlappung, bitgleich), Auswertung gegen eine exakte PMF
+  (slow; K, Tiefe, z_min innerhalb 4σ, über sechs Seeds −1.7…+0.9σ, unverzerrt), Fortsetzen
+  bitgleich (GPU, 8 s). Durchsatz 3090: ≈ 1050 ns/Tag je Replica bei 171 Replicas (≈ 0.5 h je
+  Lauf mit 20 ns). Neu: `pdbfixer` in `environment.yml` und im Extra `reference`.
+  Review umgesetzt: Ace-Pro-NMe wurde als D-Pro mit cis-Ace–Pro gebaut (pdbfixer schließt den
+  Ring bei φ = −120° gespannt, die Minimierung invertierte den Cα) – jetzt Cβ (L) und Pro-Ring
+  explizit, Chiralität und trans-Peptidbindungen beim Aufbau geprüft und getestet; `SERVER.md`
+  startet Läufe losgelöst in tmux (conda.sh, `pipefail`, Exit-Marker); Bezugsebenen z0 = 0
+  (Wand) und z_top (Bildebene, Teilungsfläche) dokumentiert, Stufe 4 muss V_93(ζ + z_top)
+  verwenden; Schwerpunkthöhe wird mitgeschrieben (Umgewichtung für den Literaturvergleich);
+  Fortsetzen prüft Parameter und Atomnamen, Sperrdatei gegen zwei Prozesse; Auswertung je Lauf
+  fehlertolerant, Hälftenvergleich, z_min-Unsicherheit ≥ Bin/√12; Testmarker slow/reference.
+- OQ-29 Stufe 0 (2026-11-07): `biooptomd.umbrella` – `add_umbrella_z` (Fenster in z über
+  `add_com_pulling`, v = 0), `sample_umbrella` (Z_G aus `extension`, ohne Positions-Download),
+  `wham` (binned, log-Form, prüft Überlappung der Fenster und NaN), `excess_length` (K; Korrektur
+  zum Plan: K hängt von der Teilungsfläche ab, Koordinate um d weiter außen senkt K um d; daher
+  im atomistischen Lauf der Cα als Koordinate). Tests `test_umbrella.py`: K gegen
+  ℓ(Ei(βε) − γ − ln βε) rel. 1e-6; WHAM gegen exakt gezogene Samples mit ungleichen n_i
+  (16 Wiederholungen, max. 2.57σ, σ ≤ 0.033 kJ/mol); GPU-Pipeline (slow, 155 s neben dem
+  IgG-Lauf): Einzelatom über Gold (Tiefe 10.1 kJ/mol), 31 Fenster × 16 Starts, Profil max. 1.82σ
+  (σ ≤ 0.021 kJ/mol), K = 4.329 ± 0.067 nm gegen exakt 4.339 nm (Konstante wie in der Produktion
+  nur am Schwanz 1.2–1.3 nm angebunden). Review umgesetzt: Vorzeichen K(d) eindeutig, n_i-Gewichtung
+  geprüft (Mutation ohne n_i fiel vorher mit 3.2σ nicht auf), K-Teil nicht mehr an die exakte
+  Lösung angepasst, Diskretisierungsfehler im Docstring korrigiert (Kreuzterm an der Wand,
+  ≤ 7e-3 kJ/mol), Schranken für σ, z_c wie auf der GPU in float32.
 - Tiled All-Pairs überspringt Tile-Paare außerhalb r_c (Phase 8), Aufwand aber weiter O(N²) Tile-Paare;
   Zellliste später (Phase 9+).
 - nanobind-„leaked instances“ nur unter compute-sanitizer mit mehreren Tests pro Prozess (siehe frühere Notiz).
@@ -337,11 +463,15 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
   Structs unterschiedlich aus. Vor dem Push mit beiden prüfen oder Kommentare über die Member setzen.
 
 ## Nächster konkreter Schritt
-1. Hairpin-Lauf (OQ-15 b) auswerten, PR #15 aktualisieren, Phase 9.4 zur Abnahme; danach
-   Schlussmessung 9.6 auf freier GPU (OQ-19).
-2. Phase 10 vollständig (10.0–10.6 abgenommen); Branches `phase-10/md-fem` → `hpfem-3d` → `coupling-remd`
-   lokal, Push/PR auf Anfrage. Nächste große Phase nach ROADMAP (Coarse-Grained) – Entscheidung Projektinhaber.
-3. Nachholen: Kontrolllauf auf der RTX 6000 Ada; Nsight Compute (Counter-Freigabe).
+1. PR #22 aus dem Entwurf holen (nur auf Anfrage). Lange Läufe (OQ-29 Stufen A–D, IgG-Neulauf)
+   nur auf einem Server (Projektinhaber 2026-11-07); auf dem Entwicklungsrechner nur kurze Tests.
+   Dafür Skripte serverfertig vorbereiten (fortsetzbar, Ausgabe in ein Verzeichnis).
+2. OQ-29: Stufen A/B vorbereitet; Branch pushen (Projektinhaber), dann Auftrag
+   `examples/oq29_calibration/SERVER.md` an den Agenten auf dem Server geben; nach Stufe A legt
+   der Projektinhaber λ_atom fest.
+3. Abnahme-Commits 9.4/9.6 sind lokal per Merge durch den Stapel übernommen (#15 → … → #21 →
+   `phase-11/cg-adr`) und am 2026-11-06 gepusht.
+4. Nachholen: Kontrolllauf auf der RTX 6000 Ada; Nsight Compute (Counter-Freigabe).
 
 ## Sitzungslog
 | Datum | Agent/Person | Zusammenfassung |
@@ -383,9 +513,16 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 | 2026-11-06 | Projektinhaber | Phase 10 (10.0–10.4) abgenommen; 3D-hp-FEM-Adapter als nächster Schritt (10.5), nicht Teil der Abnahme. |
 | 2026-11-06 | Projektinhaber | Phase 10.5 (3D-hp-FEM-Adapter, eigener hp-FEM-Build) abgenommen; weiter mit REMD im Treiber. |
 | 2026-11-06 | Projektinhaber | Phase 10.6 (REMD im Kopplungstreiber) abgenommen; Phase 10 vollständig. |
+| 2026-11-06 | Projektinhaber | ADR 0017 (Coarse-Grained) angenommen; OQ-27 (3SPN.2C prüfen, Aptamere vorerst atomistisch), OQ-28 (Lorentz-Berthelot), OQ-29 (Wand-λ aus eigenen atomistischen Läufen). |
 | 2026-11-06 | Projektinhaber | Phase 9.6: Kriterium nach der Endmessung bei freier GPU gesenkt (1 × 20 k ≥ 1.10×, gemessen 1.12×), Phase 9.6 abgenommen (OQ-19). |
+| 2026-11-06 | Projektinhaber | Phase 11.3: Abweichungen bestätigt – ENM-gegen-ANM-Test bei 30 K auf dem Ubiquitin-Kern 1–72, NVE-Drift über 1 ns bestimmt (Toleranzen unverändert). |
+| 2026-11-06 | Projektinhaber | Phase 11.3 abgenommen; Branches pushen, weiter mit 11.4. |
 | 2026-11-05 | Claude Opus 5.5 | Phase 9.2 Replica Exchange implementiert (ADR 0011 Proposed), 113/113 Tests grün. |
 | 2026-11-05 | Claude Opus 5.5 | Phase 9.1 GB-OBC2 implementiert (ADR 0010 Proposed, gb_ref, TiledGeneralizedBorn, Builder), 12/12 Phase-9-Tests grün. |
 | 2026-11-05 | Claude Opus 5.5 | Phase 8: Benchmark vs. OpenMM (32×2k Faktor 3.5), Tile-Vorauswahl, M-SHAKE/RATTLE; Review umgesetzt, 94/94 Tests grün. |
 | 2026-11-05 | Claude Opus 5.5 | Phase 7 implementiert (PR #10): Builder, Checkpoints, DCD/HDF5, Analyse, Beispiel + End-to-End-Test; Review umgesetzt. |
 | 2026-11-05 | Claude Opus 5.5 | Nachrüstung Phasen 2/4/6 (PR #9): Wandformen + Mischungsregeln, nichtlineares GC, κ-Cutoff + Bildsumme, Kugelschnitt-Verschmierung, optische Normierung; Review umgesetzt. Offen: zwei `reference`-Tests aus Phase 6 (s. o.). |
+| 2026-11-07 | Claude Opus 5.5 | 11.5 Stufe 1b gemischte Auflösung (522154b), Review umgesetzt; Recherche/Plan OQ-29 (CG-Wand schwächer als Literatur). |
+| 2026-11-07 | Projektinhaber | 11.5 abgenommen; OQ-29: CG-Wandtabelle je Residuum direkt setzen (Nachtrag ADR 0017), Ziel sauberes Gold; OQ-32 neu. |
+| 2026-11-07 | Claude Opus 5.5 | OQ-29 Stufe 0 (Umbrella/WHAM, 904a91f), Review umgesetzt; IgG-Produktionslauf 2 µs ausgewertet (300 K: 100 % flach, 10 Desorptionen, Orientierung nicht ergodisch bei λ = 1). |
+| 2026-11-07 | Projektinhaber | 11.4 abgenommen; lange Läufe künftig auf einem Server, lokal nur kleine Tests. |
