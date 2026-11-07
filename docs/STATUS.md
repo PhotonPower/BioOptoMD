@@ -402,6 +402,19 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
   das Phase-4-Testsystem nutzt noch OL15 ohne Fluorophor.
 - Build auf der RTX 6000 Ada (laut PR #8: conda-forge-Workaround ohne Anaconda-ToS, CUDA 12.6, Python 3.12)
   ist mit dem leeren Modul belegt; Kontrolllauf der Phasen-Tests dort steht aus.
+- OQ-29 Stufe 0 (2026-11-07): `biooptomd.umbrella` – `add_umbrella_z` (Fenster in z über
+  `add_com_pulling`, v = 0), `sample_umbrella` (Z_G aus `extension`, ohne Positions-Download),
+  `wham` (binned, log-Form, prüft Überlappung der Fenster und NaN), `excess_length` (K; Korrektur
+  zum Plan: K hängt von der Teilungsfläche ab, Koordinate um d weiter außen senkt K um d; daher
+  im atomistischen Lauf der Cα als Koordinate). Tests `test_umbrella.py`: K gegen
+  ℓ(Ei(βε) − γ − ln βε) rel. 1e-6; WHAM gegen exakt gezogene Samples mit ungleichen n_i
+  (16 Wiederholungen, max. 2.57σ, σ ≤ 0.033 kJ/mol); GPU-Pipeline (slow, 155 s neben dem
+  IgG-Lauf): Einzelatom über Gold (Tiefe 10.1 kJ/mol), 31 Fenster × 16 Starts, Profil max. 1.82σ
+  (σ ≤ 0.021 kJ/mol), K = 4.329 ± 0.067 nm gegen exakt 4.339 nm (Konstante wie in der Produktion
+  nur am Schwanz 1.2–1.3 nm angebunden). Review umgesetzt: Vorzeichen K(d) eindeutig, n_i-Gewichtung
+  geprüft (Mutation ohne n_i fiel vorher mit 3.2σ nicht auf), K-Teil nicht mehr an die exakte
+  Lösung angepasst, Diskretisierungsfehler im Docstring korrigiert (Kreuzterm an der Wand,
+  ≤ 7e-3 kJ/mol), Schranken für σ, z_c wie auf der GPU in float32.
 - Tiled All-Pairs überspringt Tile-Paare außerhalb r_c (Phase 8), Aufwand aber weiter O(N²) Tile-Paare;
   Zellliste später (Phase 9+).
 - nanobind-„leaked instances“ nur unter compute-sanitizer mit mehreren Tests pro Prozess (siehe frühere Notiz).
@@ -412,8 +425,8 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 ## Nächster konkreter Schritt
 1. Phase 11.4: Produktionslauf IgG auswerten (`summary.json` mit der aktuellen `analyse`),
    Ergebnisse eintragen, zur Abnahme vorlegen.
-2. OQ-29: Kalibrierung der CG-Wand nach OPEN_QUESTIONS §OQ-29 (Stufe 0 Pipeline/WHAM kann ohne
-   GPU-Last vorbereitet werden; Läufe A–D erst bei freier GPU).
+2. OQ-29: Kalibrierung der CG-Wand nach OPEN_QUESTIONS §OQ-29; Stufe 0 erledigt, als Nächstes
+   Stufe A (Ace-Phe-NMe, λ_atom) bei freier GPU, vorher Durchsatztest mit vielen kleinen Replicas.
 3. Abnahme-Commits 9.4/9.6 sind lokal per Merge durch den Stapel übernommen (#15 → … → #21 →
    `phase-11/cg-adr`) und am 2026-11-06 gepusht.
 4. Nachholen: Kontrolllauf auf der RTX 6000 Ada; Nsight Compute (Counter-Freigabe).

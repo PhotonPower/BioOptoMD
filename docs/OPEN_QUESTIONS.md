@@ -293,15 +293,22 @@ Volltext von PMC4805114 nicht eingesehen (Browser-Prüfung), Trainingskraftfeld 
 Ziel: je Residuum die Wandtabelle der Perle (Tiefe und Lage) so, dass die Perle dieselbe
 Adsorption zeigt wie das atomistische Residuum in der eigenen Engine; Literatur als Gegenprobe.
 
-**Größen.** Je Testmolekül X der PMF W_X(z) des Schwerpunkts über z_top (gemittelt über x/y und
-Orientierungen). Kalibriergröße ist die Exzesslänge K_X = ∫₀^{z_c} (e^{−βW_X} − 1) dz [nm]
-(unabhängig von Standardzustand und z-Bezugspunkt; z_c ≈ 2.5–3 nm). Die Perle hat einen
-analytischen PMF W_CG(z) = V_93(z; C, σ_iw) + Selbstbild (ADR 0013); C und σ_iw je Residuum folgen
-ohne MD aus K_CG = K_X und z_min(CG) = z_min(X) (zwei Gleichungen, zwei Unbekannte).
+**Größen.** Je Testmolekül X der PMF W_X(z) des **Cα des Residuums** über z_top (gemittelt über
+x/y und Orientierungen; `add_umbrella_z` mit Ein-Atom-Gruppe), denn die Perle sitzt am Cα
+(ADR 0017 Punkt 2). Kalibriergröße ist die Exzesslänge K_X = ∫₀^{z_c} (e^{−βW_X} − 1) dz [nm]
+(ohne Standardzustand; z_c ≈ 2.5–3 nm). Korrektur 2026-11-07: K hängt von der Teilungsfläche ab –
+liegt die Koordinate um d weiter außen (z. B. Schwerpunkt statt Cα, d ≈ 0.1–0.4 nm), sinkt K um d.
+Mit derselben Koordinate (Cα) in beiden Modellen und derselben Untergrenze 0 = z_top (= Ursprung
+z0 der CG-Wand) entfällt diese Verschiebung für alle Residuen. Die Perle hat einen analytischen PMF
+W_CG(z) = V_93(z; C, σ_iw) + Selbstbild (ADR 0013); C und σ_iw je Residuum folgen ohne MD aus
+K_CG = K_X und z_min(CG) = z_min(X) (zwei Gleichungen, zwei Unbekannte). Prüfpunkt Stufe 4: Für
+schwache Binder dominiert das ausgeschlossene Volumen (σ_iw) in K, das System kann dann schlecht
+konditioniert sein (Kondition je Residuum angeben).
 
 **Stufen** (erst nach Abschluss des IgG-Laufs auf freier GPU):
 0. Pipeline: Umbrella über den Schwerpunkt in z mit `add_com_pulling` (v = 0), WHAM in NumPy
    (`pymbar` ist keine Abhängigkeit), Validierung am einzelnen LJ-Atom gegen V_93 (4σ).
+   *Umgesetzt 2026-11-07* (`biooptomd.umbrella`, `tests/python/test_umbrella.py`).
 1. (A) Atomistisches λ an Ace-Phe-NMe festlegen: Ziel PMF-Tiefe 36–44 kJ/mol (GolP 43.6, Nachrechnung
    35.9 ± 9.8, hydrophiles Gold 43.9; Nawrocki & Cieplak 2014, Tab. 1, an der Quelle geprüft).
    Erwartet λ_atom ≈ 0.25–0.4 (Schätzung: bei λ = 1 sind Schweratome 10–13 kJ/mol tief). Prüfung an

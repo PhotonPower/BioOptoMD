@@ -163,7 +163,7 @@ lassen Padding-Atome unverändert. Test-Hooks ohne Produktionsphysik liegen in `
 | `src/nonbonded/` | `TiledAllPairs` (LJ + Debye-Hückel, Exclusion-Bitmasken, Tile-Vorauswahl), `TiledGeneralizedBorn` (LJ + Coulomb + GB-OBC2, ADR 0010), gemeinsame Bausteine `tile_common.cuh`; später `CellList` | 4, 8, 9 |
 | `src/observers/` | `DipoleAndDistanceTracker`, `FRETTracker`, `RefractiveIndexProfiler` | 6 |
 | `src/bindings/` | nanobind-Modul `_core`, DLPack-Export | 1 ff. |
-| `python/biooptomd/` | `units`, `builder`, `simulation`, `observers`, `io`, `analysis` | 1 ff. |
+| `python/biooptomd/` | `units`, `builder`, `simulation`, `observers`, `io`, `analysis`, `umbrella` (Umbrella in z + WHAM, OQ-29) | 1 ff. |
 | `tests/python/` | pytest, Marker `gpu`, `slow`, `reference` | alle |
 | `tests/cpp/` | GoogleTest für Host-Logik, die ohne Python testbar sein soll | optional |
 | `tests/reference/` | NumPy-Referenzimplementierungen, OpenMM-Generatoren | alle |

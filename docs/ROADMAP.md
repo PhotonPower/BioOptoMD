@@ -370,7 +370,8 @@ Abnahmetests (Vorschlag): siehe ADR 0016, Konsequenzen (`test_polarizability_gri
    NVE 1 fs und Stabilität 4 fs mit HMR/Constraints, Langevin).
 
 6. Kalibrierung der CG-Wand je Residuum (OQ-29, Projektinhaber 2026-11-07: Tabelle direkt,
-   sauberes Gold; Plan in OPEN_QUESTIONS §OQ-29), nach Abschluss des IgG-Laufs.
+   sauberes Gold; Plan in OPEN_QUESTIONS §OQ-29), nach Abschluss des IgG-Laufs. Stufe 0 (Pipeline)
+   *umgesetzt 2026-11-07* (`biooptomd.umbrella`, `test_umbrella.py`).
 
 Abnahmetests (Vorschlag): ADR 0017, Konsequenzen (`test_cg_forces_vs_openmm`,
 `test_enm_fluctuations_vs_anm`, `test_cg_nve`, `test_cosine_angle`, `test_cg_optics_sum_rule`).
