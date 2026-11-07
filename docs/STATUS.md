@@ -2,7 +2,7 @@
 
 > Diese Datei wird am Ende **jeder** Arbeitssitzung aktualisiert (AGENTS.md §2.4).
 
-**Aktive Phase:** 11 – Coarse-Grained (ADR 0017, Branch `phase-11/cg-adr`, lokal), 11.1–11.3 abgenommen 2026-11-06, 11.4 (IgG über Gold, REMD) in Arbeit, 11.5 Stufe 1b (gemischte Auflösung) umgesetzt 2026-11-07, Abnahme offen. Phase 10 vollständig abgenommen; Phasen 9.4–9.7 abgenommen 2026-11-06 (9.6 mit gesenktem Kriterium ≥ 1.10×, OQ-19).
+**Aktive Phase:** 11 – Coarse-Grained (ADR 0017, Branch `phase-11/cg-adr`, lokal), 11.1–11.3 abgenommen 2026-11-06, 11.4 (IgG über Gold, REMD) in Arbeit, 11.5 Stufe 1b (gemischte Auflösung) abgenommen 2026-11-07; OQ-29 entschieden (CG-Wandtabelle direkt, sauberes Gold). Phase 10 vollständig abgenommen; Phasen 9.4–9.7 abgenommen 2026-11-06 (9.6 mit gesenktem Kriterium ≥ 1.10×, OQ-19).
 Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Reihenfolge des Stapels).
 **Phase 9.3 (GB-neck2) abgenommen** am 2026-11-05, ADR 0012 und Abnahmekriterien bestätigt.
 **Phase 9.2 (Replica Exchange) abgenommen** am 2026-11-05, ADR 0011 und Abnahmekriterien bestätigt.
@@ -73,7 +73,7 @@ Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Rei
   Kraft der Decke getestet, Fortsetzen und `analyse` getestet, OQ-31 (Decke, Reibung), erste
   Adsorption nach Klassendefinition, ⟨cos⟩ auch nur über adsorbierte Frames, Typ 0 ohne Decke,
   Herkunft/Filter der PDB-Datei, Doku.
-- 11.5 Stufe 1b (umgesetzt 2026-11-07, Abnahme offen): gemischte Auflösung nach ADR 0017 Punkt 5.
+- 11.5 Stufe 1b (abgenommen 2026-11-07, Commit 522154b): gemischte Auflösung nach ADR 0017 Punkt 5.
   `cg.mixed_resolution(spec, optics, model, bead_shift_nm)` hängt ein atomistisches System und ein
   CG-Modell aneinander (Perlenindizes verschoben, Winkel-/Paarform je Teil, keine Ausschlüsse
   Atom–Perle, LJ Atom–Perle nach Lorentz-Berthelot über `lj_type_table`, ASSUMPTION(OQ-28)),
@@ -411,8 +411,9 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 
 ## Nächster konkreter Schritt
 1. Phase 11.4: Produktionslauf IgG auswerten (`summary.json` mit der aktuellen `analyse`),
-   Ergebnisse eintragen, zur Abnahme vorlegen. 11.5 Stufe 1b zur Abnahme vorlegen.
-2. OQ-29: Kalibrierplan λ je Residuum (atomistische Adsorptionsläufe), Läufe erst bei freier GPU.
+   Ergebnisse eintragen, zur Abnahme vorlegen.
+2. OQ-29: Kalibrierung der CG-Wand nach OPEN_QUESTIONS §OQ-29 (Stufe 0 Pipeline/WHAM kann ohne
+   GPU-Last vorbereitet werden; Läufe A–D erst bei freier GPU).
 3. Abnahme-Commits 9.4/9.6 sind lokal per Merge durch den Stapel übernommen (#15 → … → #21 →
    `phase-11/cg-adr`) und am 2026-11-06 gepusht.
 4. Nachholen: Kontrolllauf auf der RTX 6000 Ada; Nsight Compute (Counter-Freigabe).
@@ -466,3 +467,5 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 | 2026-11-05 | Claude Opus 5.5 | Phase 8: Benchmark vs. OpenMM (32×2k Faktor 3.5), Tile-Vorauswahl, M-SHAKE/RATTLE; Review umgesetzt, 94/94 Tests grün. |
 | 2026-11-05 | Claude Opus 5.5 | Phase 7 implementiert (PR #10): Builder, Checkpoints, DCD/HDF5, Analyse, Beispiel + End-to-End-Test; Review umgesetzt. |
 | 2026-11-05 | Claude Opus 5.5 | Nachrüstung Phasen 2/4/6 (PR #9): Wandformen + Mischungsregeln, nichtlineares GC, κ-Cutoff + Bildsumme, Kugelschnitt-Verschmierung, optische Normierung; Review umgesetzt. Offen: zwei `reference`-Tests aus Phase 6 (s. o.). |
+| 2026-11-07 | Claude Opus 5.5 | 11.5 Stufe 1b gemischte Auflösung (522154b), Review umgesetzt; Recherche/Plan OQ-29 (CG-Wand schwächer als Literatur). |
+| 2026-11-07 | Projektinhaber | 11.5 abgenommen; OQ-29: CG-Wandtabelle je Residuum direkt setzen (Nachtrag ADR 0017), Ziel sauberes Gold; OQ-32 neu. |

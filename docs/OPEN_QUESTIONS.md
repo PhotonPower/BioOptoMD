@@ -37,9 +37,10 @@ Die Vorschläge aus den Reviews vom 2026-11-04 (inklusive der Nachträge aus Rev
 | OQ-26 | resolved | hp-FEM-Build für den 3D-Adapter (ROADMAP 10.5): Das Windows-Wheel hp-FEM 0.4.0 rechnet einfädig (`set_num_threads` bleibt 1) mit SparseLU; MUMPS und cuDSS sind nicht enthalten. Eine Lösung mit lateralen ε-Zellen von 1 nm dauert 5.5 min (Grad 2), feinere sind praktisch nicht machbar. Soll hp-FEM (Projekt des Projektinhabers) mit OpenMP und MUMPS/cuDSS gebaut und in der venv installiert werden? **Nachtrag (Review 10.5):** Grenze ist vor allem der Speicher der SparseLU-Faktoren (`hpfem.estimate_memory`: 1 nm lateral, Grad 2 ≈ 23 GB; Grad 3 ≈ 179 GB; 0.5 nm ≈ 207 GB). cuDSS auf der RTX 3090 (24 GB) allein reicht dafür nicht; entscheidend ist eine Sortierung mit wenig Auffüllung (MUMPS/METIS, cuDSS-Reordering) und weniger PML-Zeilen. | – | Vorschlag Claude: ja, cuDSS-Build (RTX 3090) als zusätzliches Wheel; bis dahin laterale ε-Zellen ≥ 2 nm im 3D-Adapter. **Projektinhaber 2026-11-06:** eigenen Build erstellen (Claude). **Umgesetzt 2026-11-06:** eigener Build hp-FEM 0.4.0 (MSYS2 UCRT64, OpenMP, MUMPS 5.9, cuDSS-Lader; `hpfem_gpu.dll` mit MSVC/CUDA 12.9/cuDSS 0.8; delvewheel) in der venv. 1 nm lateral: 328 s → 9.2 s (cuDSS), 0.5 nm: 78 s; Anleitung README, `tools/build_hpfem_gpu.bat`. | Projektinhaber (2026-11-06) |
 | OQ-27 | decided | CG-Modell für Aptamere (ADR 0017 Stufe 2): 3SPN.2C (drei Stellen je Nukleotid, Debye-Hückel, winkelabhängige Basenpaarung/Stapelung, neuer Mehrkörper-Kernel), oxDNA2 (starre Nukleotide, Rotationsfreiheitsgrade, tiefer Integrator-Umbau) oder Dry MARTINI (implizit, aber nur MARTINI 2 und ohne verifizierte DNA-Parameter)? Literaturstand (Parameter, Gültigkeit für ssDNA-Haarnadeln, Salzabhängigkeit) vor der Umsetzung verifizieren. | Aptamere bleiben atomistisch | Vorschlag Claude: 3SPN.2C prüfen und als Stufe 2 planen; bis dahin atomistische Aptamere, CG nur für Antikörper. **Projektinhaber 2026-11-06:** Vorschlag angenommen. | Projektinhaber (2026-11-06) |
 | OQ-28 | decided | Gemischte Auflösung (ADR 0017 Punkt 5): atomistisches Aptamer und CG-Antikörper in einem Kontext. LJ zwischen Atom und Perle über die volle Paartabelle – mit welchen Parametern (Lorentz-Berthelot aus Atom-σ und Perlen-σ, oder kalibriert an atomistischen Kontakt-PMFs)? Gemeinsamer Zeitschritt nach der atomistischen Komponente. | – | Vorschlag Claude: zunächst Lorentz-Berthelot als ASSUMPTION, Kalibrierung erst bei Bedarf (Bindungsstudien Aptamer–Antikörper). **Projektinhaber 2026-11-06:** Vorschlag angenommen. **Umgesetzt 2026-11-07 (11.5):** `cg.mixed_resolution`, LJ Atom–Perle aus `lj_type_table` (Lorentz-Berthelot), im Code als ASSUMPTION(OQ-28) markiert; mit den Default-Perlen (σ = 0.4 nm, ε = 0.05 kJ/mol) ist die Atom–Perle-Wechselwirkung fast nur abstoßend plus Debye-Hückel. Bekannte Grenzen (Review 11.5): Atome kommen bis ≈ 0.4 nm an ein Cα heran (Ausschlussvolumen von Rückgrat und Seitenkette unterschätzt, teilweise Durchdringung möglich); Atome mit ε = 0 (manche H) stoßen Perlen nicht ab; Perlenladung am Cα statt am Seitenkettenende. Für Bindungsstudien Aptamer–Antikörper entscheidend; Option σ je Residuum für Atom–Perle vormerken. | Projektinhaber (2026-11-06) |
-| OQ-29 | decided | Wandparameter für CG-Perlen (ADR 0017): Gold/Graphen-Wand über Perlen-σ/ε nach ADR 0007 – λ je Perlentyp aus Adsorptionsenergien von Aminosäuren auf Gold (Literatur, z. B. aus Simulationen mit GolP/INTERFACE-FF) oder aus atomistischen Läufen der eigenen Engine kalibrieren? | λ = 1 (unkalibriert) | Vorschlag Claude: aus atomistischen Adsorptionsläufen der eigenen Engine je Residuentyp (konsistent mit dem Rest), Literatur als Gegenprobe. **Projektinhaber 2026-11-06:** Vorschlag angenommen. | Projektinhaber (2026-11-06) |
+| OQ-29 | decided | Wandparameter für CG-Perlen (ADR 0017): Gold/Graphen-Wand über Perlen-σ/ε nach ADR 0007 – λ je Perlentyp aus Adsorptionsenergien von Aminosäuren auf Gold (Literatur, z. B. aus Simulationen mit GolP/INTERFACE-FF) oder aus atomistischen Läufen der eigenen Engine kalibrieren? | λ = 1 (unkalibriert) | Vorschlag Claude: aus atomistischen Adsorptionsläufen der eigenen Engine je Residuentyp (konsistent mit dem Rest), Literatur als Gegenprobe. **Projektinhaber 2026-11-06:** Vorschlag angenommen. **Befund 2026-11-07:** Mit λ = 1 ist die CG-Wand je Perle (−5.0 kJ/mol, Minimum 0.17 nm über z_top) schwächer als die Literatur für gecappte Aminosäuren auf Au(111) (GolP 17.5–44 kJ/mol, Minimum des Schwerpunkts 0.33–0.5 nm); eine Kalibrierung an Einzelresiduen verlangt die Tiefe ≈ 4–10-fach, also außerhalb von λ ∈ (0, 1]. Die Irreversibilität im IgG-Beispiel kommt aus der Vielfachbindung und fehlender Kontextphysik (Wasserschicht, Desolvatation), nicht aus einer zu starken Einzelperle. **Projektinhaber 2026-11-07:** Wandtabelle der Perlen je Residuum direkt setzen (Tiefe über die Exzesslänge K und Lage des Minimums aus atomistischen PMFs, ohne λ ≤ 1; Nachtrag ADR 0017), Ziel ist **sauberes Gold** (Literaturreferenz GolP bzw. hydrophiles Gold, nicht das hydrophobe/kontaminierte Modell). Plan: §OQ-29 unten. | Projektinhaber (2026-11-06) |
 | OQ-30 | assumption | Parameter des Cα-ENM/Gō-Modells (ADR 0017, `biooptomd.cg`): k_bond = 1e4 kJ/mol/nm², k_angle = 50 kJ/mol (kosinus-harmonisch), eps_go = 2.5 kJ/mol (≈ 1 k_BT), unspezifisches LJ σ = 0.4 nm / ε = 0.05 kJ/mol, His neutral; ENM nach ElNeDyn (0.9 nm, 500 kJ/mol/nm²). | Defaults wie genannt | Befund 11.3: Das reine Zentralkraftnetz (ohne Winkel) ist bei 300 K stark anharmonisch (Ubiquitin-Kern: MD/ANM 1.63, Korrelation 0.85; bei 30 K 1.01). Der Median je Perle liegt bei 1.16 (Störungskorrektur, linear in T); das Mittel treiben wenige schwach eingebundene Perlen mit 1.7–4.8 (β1/β2-Schleife um Residuen 8–12, Schleife um 47, Kernende 72), auch die mittlere Struktur verschiebt sich. ANM-Fluktuationen sind dort keine gute Referenz; ob die Winkel (k = 50) das im vollständigen Modell ausreichend stabilisieren, ist ungeprüft. Vorschlag Claude: an IgG-Referenzdaten prüfen (Fluktuationen gegen atomistische MD bzw. Experiment, Gelenkwinkelverteilung), bis dahin als Annahme kennzeichnen. | – (offen) |
 | OQ-31 | assumption | CG-Beispiel IgG über Gold (Phase 11.4): Referenzvolumen des gelösten Zustands (Decke bei z = 30 nm, k = 100 kJ/mol/nm², Box 30 × 30 nm ⇒ ≈ 60 µM) und Langevin-Reibung γ = 1/ps ohne Bezug zur Wasserreibung. Welche Konzentration bzw. welches Volumen soll das Adsorptionsgleichgewicht abbilden, und braucht es eine CG-Reibung (z. B. aus der Diffusion von IgG, ≈ 40 µm²/s) für kinetische Aussagen? | Decke 30 nm, γ = 1/ps | Vorschlag Claude: Volumen an die experimentelle Konzentration anpassen, sobald λ kalibriert ist (OQ-29); Reibung erst bei kinetischen Fragen kalibrieren, bis dahin keine Zeitangaben deuten. | – (offen) |
+| OQ-32 | open | CG-Wand, Kontextfaktor (OQ-29, Plan Stufe D): Isoliert kalibrierte Perlen überschätzen die Bindung von Peptiden/Proteinen (Bindung nicht additiv, Nawrocki & Cieplak 2014; im impliziten Modell fehlt zusätzlich die Wasserschicht). Ein globaler Faktor f_ctx für alle CG-Wandtiefen oder eine Skalierung mit der Lösungsmittelzugänglichkeit je Residuum, festgelegt nur an Peptiden (atomistisch gegen CG, z. B. AuBP1)? Oder ist die feste Haftung physikalisch richtig? | – | Vorschlag Claude: nach Stufe B entscheiden, Faktor nur an Peptiden festlegen, IgG bleibt Vorhersage. | – (offen) |
 
 Implementierungsnotizen aus den Phasen 1–6 (Stand vor der Entscheidung):
 - **OQ-03:** OL15 + GAFF2. Phase-4-Testsystem enthält mangels verfügbarer GAFF2/RESP-Parameter keinen Fluorophor; Platzhalter: zweiter DNA-Duplex (1558 Atome, `make_duplex_ions.py`).
@@ -286,6 +287,43 @@ und sagt nichts über eine mögliche Überstabilisierung durch GBn2 + OL21 aus.
 **Quellen (per Websuche geprüft, 2026-11-05):** Stony Brook Research Connect / PMC4805114 (Nguyen et
 al. 2015, Bibliographie und Abstract); chemRxiv 666325fbe7ccf7753a3a337c (GB-Neck3-Preprint, 2024).
 Volltext von PMC4805114 nicht eingesehen (Browser-Prüfung), Trainingskraftfeld daher unverifiziert.
+
+### OQ-29 · Kalibrierplan Wand für CG-Perlen (Projektinhaber 2026-11-07: Tabelle direkt, sauberes Gold)
+
+Ziel: je Residuum die Wandtabelle der Perle (Tiefe und Lage) so, dass die Perle dieselbe
+Adsorption zeigt wie das atomistische Residuum in der eigenen Engine; Literatur als Gegenprobe.
+
+**Größen.** Je Testmolekül X der PMF W_X(z) des Schwerpunkts über z_top (gemittelt über x/y und
+Orientierungen). Kalibriergröße ist die Exzesslänge K_X = ∫₀^{z_c} (e^{−βW_X} − 1) dz [nm]
+(unabhängig von Standardzustand und z-Bezugspunkt; z_c ≈ 2.5–3 nm). Die Perle hat einen
+analytischen PMF W_CG(z) = V_93(z; C, σ_iw) + Selbstbild (ADR 0013); C und σ_iw je Residuum folgen
+ohne MD aus K_CG = K_X und z_min(CG) = z_min(X) (zwei Gleichungen, zwei Unbekannte).
+
+**Stufen** (erst nach Abschluss des IgG-Laufs auf freier GPU):
+0. Pipeline: Umbrella über den Schwerpunkt in z mit `add_com_pulling` (v = 0), WHAM in NumPy
+   (`pymbar` ist keine Abhängigkeit), Validierung am einzelnen LJ-Atom gegen V_93 (4σ).
+1. (A) Atomistisches λ an Ace-Phe-NMe festlegen: Ziel PMF-Tiefe 36–44 kJ/mol (GolP 43.6, Nachrechnung
+   35.9 ± 9.8, hydrophiles Gold 43.9; Nawrocki & Cieplak 2014, Tab. 1, an der Quelle geprüft).
+   Erwartet λ_atom ≈ 0.25–0.4 (Schätzung: bei λ = 1 sind Schweratome 10–13 kJ/mol tief). Prüfung an
+   Ser/Gly; Abweichung > 5 kJ/mol bzw. 25 % ⇒ getrennte λ für polare/unpolare Atome (neue OQ).
+2. (B) Ace-X-NMe für alle 20 Residuen (His als HID/HIE/HIP), GBn2 mit ACE, Bildladungen, 0.15 M,
+   300 K; ≈ 33 Fenster (0.2–1.8 nm) × 3 Starts × 20–30 ns, HMR + Constraints 4 fs. Ergebnis ist eine
+   Vorhersage der Engine; Gegenprobe Rangkorrelation und mittlerer Fehler gegen GolP/hydrophiles Gold.
+3. (C) Sensitivität: Debye-Hückel statt GB, 370 K, Ionenstärke für geladene Residuen.
+4. CG-Tabelle je Residuum aus K und z_min (NumPy, ohne MD) als Datei mit Quelle und Datum; Funktion
+   für `prefactor`/`sigma` je Oberflächen-Typ mit Test (K der Tabelle = Ziel).
+5. (D) Kontextschritt an Peptiden (atomistisch gegen CG), OQ-32.
+6. IgG-Neulauf mit kalibrierter Wand und an die Konzentration angepasster Decke (OQ-31).
+
+Aufwand (geschätzt aus `benchmarks/README.md`, vor Stufe B mit einem Durchsatztest zu messen):
+A–C unter einem Tag, mit D insgesamt 2–5 GPU-Tage (RTX 3090).
+
+Risiken: Kontaktfläche und z-Lage der Perle gegenüber dem Residuum; Nicht-Additivität im Protein
+(OQ-32); im impliziten Modell desolvatisiert die Wand nicht (ein λ_atom kann die Spezifität
+verzerren); Kalibrierung gilt für Au(111), Graphen braucht eigene Zahlen (Hughes & Walsh 2015,
+Dasetty et al. 2019, Tabellen noch nicht beschafft). Weitere Quellen: Hoefling et al., Langmuir 26,
+8347 (2010) (GolP-Werte nur sekundär über Nawrocki & Cieplak); Wright et al., Chem. Sci. 6, 5204
+(2015) (AuBP1 auf Au(111) −51.8 ± 18.1 kJ/mol); Futera & Blumberger (Vakuum-Benchmark GolP-CHARMM).
 
 ## Checkliste: Literatur/Zahlen (Stand Review 2, 2026-11-04)
 

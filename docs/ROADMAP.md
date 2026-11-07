@@ -365,9 +365,12 @@ Abnahmetests (Vorschlag): siehe ADR 0016, Konsequenzen (`test_polarizability_gri
    `test_igg_example`, `test_igg_example_analyse`, `test_igg_example_resume`; Durchsatz 9.7 µs/Tag
    je Replica bei 8, 4.6 µs/Tag bei 32 Replicas; Lauf 4 × 8 × 2 µs; Decke/Reibung OQ-31).
 5. (Stufe 1b, optional) gemischte Auflösung (OQ-28); (Stufe 2) CG-Aptamere nach OQ-27.
-   Stufe 1b *umgesetzt 2026-11-07* (`cg.mixed_resolution`, `cg.mixed_solvent_scale`;
+   Stufe 1b *umgesetzt und abgenommen 2026-11-07* (`cg.mixed_resolution`, `cg.mixed_solvent_scale`;
    `test_mixed_resolution` gegen die vollständige NumPy-Referenz, `test_mixed_resolution_dynamics`
    NVE 1 fs und Stabilität 4 fs mit HMR/Constraints, Langevin).
+
+6. Kalibrierung der CG-Wand je Residuum (OQ-29, Projektinhaber 2026-11-07: Tabelle direkt,
+   sauberes Gold; Plan in OPEN_QUESTIONS §OQ-29), nach Abschluss des IgG-Laufs.
 
 Abnahmetests (Vorschlag): ADR 0017, Konsequenzen (`test_cg_forces_vs_openmm`,
 `test_enm_fluctuations_vs_anm`, `test_cg_nve`, `test_cosine_angle`, `test_cg_optics_sum_rule`).

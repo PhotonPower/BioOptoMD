@@ -138,3 +138,16 @@ Die verbreiteten CG-Modelle passen unterschiedlich gut zu diesen Randbedingungen
     Mikrosekunden mit REMD, Durchsatz dokumentiert.
 - Neue offene Fragen: OQ-27 (DNA-CG-Modell, implizites MARTINI), OQ-28 (gemischte Auflösung), OQ-29
   (Wandkalibrierung für CG-Perlen).
+
+## Nachtrag 2026-11-07 (Projektinhaber): Wand für CG-Perlen
+- Die Wand der Perlen wird nicht über λ ∈ (0, 1] aus den Perlen-LJ-Parametern skaliert, sondern als
+  Tabelle (`prefactor`, `sigma` je Oberflächen-Typ = Residuum) direkt aus der Kalibrierung gesetzt:
+  Tiefe über die Exzesslänge K und Lage des Minimums aus atomistischen PMFs der eigenen Engine
+  (OQ-29, Plan dort). Grund: Mit λ = 1 ist die Perlenmulde (−5 kJ/mol, Minimum 0.17 nm über z_top)
+  schwächer und tiefer gelegen als die atomistische Referenz; die Perlen-LJ-Parameter sind
+  unspezifisch und tragen keine Information über die Adsorption. Keine C++-Änderung nötig,
+  `add_planar_surface` nimmt die Tabelle je Typ.
+- Zielzustand ist sauberes Gold (Referenz GolP bzw. hydrophiles Gold).
+- `cg.solvent_scale` bleibt bis zur Kalibrierung als unkalibrierter Default (λ = 1) bestehen.
+- Neue offene Frage: OQ-32 (Kontextfaktor Residuum → Protein).
+
