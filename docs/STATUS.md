@@ -2,7 +2,7 @@
 
 > Diese Datei wird am Ende **jeder** Arbeitssitzung aktualisiert (AGENTS.md §2.4).
 
-**Aktive Phase:** 11 – Coarse-Grained (ADR 0017, Branch `phase-11/cg-adr`, lokal), 11.1–11.3 abgenommen 2026-11-06, 11.4 (IgG über Gold, REMD) in Arbeit. Phase 10 vollständig abgenommen; Phasen 9.4–9.7 abgenommen 2026-11-06 (9.6 mit gesenktem Kriterium ≥ 1.10×, OQ-19).
+**Aktive Phase:** 11 – Coarse-Grained (ADR 0017, Branch `phase-11/cg-adr`, lokal), 11.1–11.3 abgenommen 2026-11-06, 11.4 (IgG über Gold, REMD) in Arbeit, 11.5 Stufe 1b (gemischte Auflösung) umgesetzt 2026-11-07, Abnahme offen. Phase 10 vollständig abgenommen; Phasen 9.4–9.7 abgenommen 2026-11-06 (9.6 mit gesenktem Kriterium ≥ 1.10×, OQ-19).
 Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Reihenfolge des Stapels).
 **Phase 9.3 (GB-neck2) abgenommen** am 2026-11-05, ADR 0012 und Abnahmekriterien bestätigt.
 **Phase 9.2 (Replica Exchange) abgenommen** am 2026-11-05, ADR 0011 und Abnahmekriterien bestätigt.
@@ -73,6 +73,31 @@ Alle PRs #1–#6, #9–#14 am 2026-11-05 nach `main` gemergt (Merge-Commits, Rei
   Kraft der Decke getestet, Fortsetzen und `analyse` getestet, OQ-31 (Decke, Reibung), erste
   Adsorption nach Klassendefinition, ⟨cos⟩ auch nur über adsorbierte Frames, Typ 0 ohne Decke,
   Herkunft/Filter der PDB-Datei, Doku.
+- 11.5 Stufe 1b (umgesetzt 2026-11-07, Abnahme offen): gemischte Auflösung nach ADR 0017 Punkt 5.
+  `cg.mixed_resolution(spec, optics, model, bead_shift_nm)` hängt ein atomistisches System und ein
+  CG-Modell aneinander (Perlenindizes verschoben, Winkel-/Paarform je Teil, keine Ausschlüsse
+  Atom–Perle, LJ Atom–Perle nach Lorentz-Berthelot über `lj_type_table`, ASSUMPTION(OQ-28)),
+  Optik-/Oberflächen-Typen aneinandergehängt; `cg.mixed_solvent_scale` (λ atomistisch und je
+  Residuum). Nur Debye-Hückel (Perlen ohne GB-Parameter). Tests:
+  - `test_mixed_resolution`: 12-nt-Strang (OL15) + CG-Ubiquitin (2 Domänen, Gō, Perlen um 0.02 nm
+    gestört, damit die kovalenten Perlenterme wirken) über Gold mit Wand und Bildern, zwei κ:
+    Energie je Term rel. 1e-5; Kraft gegen die größte RMS-Kraft eines kovalenten bzw. des
+    Nonbonded-Terms (Kriterium 1e-4 und FP32-gerundete kovalente Parameter in der Referenz wie im
+    Gesamtsystemtest Phase 4). Verlauf: erster Lauf gegen die RMS der Gesamtkraft (38 statt
+    192 kJ/mol/nm) mit FP64-Parametern 2.1e-4, mit FP32-Parametern ≈ 1.5e-4, gegen die
+    Phase-4-Skala 3.0e-5 (nach Störung der Perlen 2.1e-5). Ursache: FP32-Rundung der großen, sich
+    fast aufhebenden kovalenten Einzelkräfte im Strang; die Kräfte auf die Perlen (ohne diese
+    Beiträge) liegen bei 6.9e-7 ihrer eigenen RMS-Kraft, die Atom–Perle-Wechselwirkung allein
+    (Kontext minus Teile, kovalente k = 0) bei ≤ 2.3e-5 ihrer RMS-Kraft. Padding ohne Kraft,
+    Fehlerpfade, GB-Warnung. Dynamiktest aus der nativen Perlenstruktur.
+  - Review (unabhängiger Agent): kein hoher Befund; umgesetzt: Perlen gestört (kovalente Perlenterme
+    in der Kraft geprüft) und Perlenkräfte gegen ihre eigene RMS-Kraft, Kraftskala nur über
+    kovalent/Nonbonded wie Phase 4, Verlauf der Kraftskala dokumentiert, ROADMAP-Text (4 fs ist
+    Langevin-Stabilität), GB-Warnung, Grenzen von Lorentz-Berthelot in OQ-28 und im Docstring,
+    Padding, Fehlerpfade, Docstrings, leere Indexlisten (0,), begrenzte Schleife im Testaufbau.
+  - `test_mixed_resolution_dynamics`: NVE 1 fs/10 ps Drift 2.8e-5 bzw. 5.6e-5 kJ/mol/ps je
+    Teilchen, Fluktuation 0.7–0.8e-3 · E_kin (Kriterien Phase 4); 4 fs mit HMR/Constraints,
+    Langevin, Anker, 100 ps stabil.
 
 ## Phase 10.6 – Replica Exchange im Treiber: abgenommen 2026-11-06, Branch `phase-10/coupling-remd`
 - `SelfConsistentOptics(remd=..., exchange_steps=..., target_states=...)`: Zyklen mit Austausch,
@@ -385,10 +410,12 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
   Structs unterschiedlich aus. Vor dem Push mit beiden prüfen oder Kommentare über die Member setzen.
 
 ## Nächster konkreter Schritt
-1. Phase 11.4: Beispiel IgG über Gold mit REMD, Durchsatz.
-2. Abnahme-Commits 9.4/9.6 sind lokal per Merge durch den Stapel übernommen (#15 → … → #21 →
+1. Phase 11.4: Produktionslauf IgG auswerten (`summary.json` mit der aktuellen `analyse`),
+   Ergebnisse eintragen, zur Abnahme vorlegen. 11.5 Stufe 1b zur Abnahme vorlegen.
+2. OQ-29: Kalibrierplan λ je Residuum (atomistische Adsorptionsläufe), Läufe erst bei freier GPU.
+3. Abnahme-Commits 9.4/9.6 sind lokal per Merge durch den Stapel übernommen (#15 → … → #21 →
    `phase-11/cg-adr`) und am 2026-11-06 gepusht.
-3. Nachholen: Kontrolllauf auf der RTX 6000 Ada; Nsight Compute (Counter-Freigabe).
+4. Nachholen: Kontrolllauf auf der RTX 6000 Ada; Nsight Compute (Counter-Freigabe).
 
 ## Sitzungslog
 | Datum | Agent/Person | Zusammenfassung |

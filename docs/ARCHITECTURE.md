@@ -148,6 +148,10 @@ lassen Padding-Atome unverändert. Test-Hooks ohne Produktionsphysik liegen in `
 - Wand und Bildladungen wie atomistisch: `surface.wall_table(material, info.lj_table,
   cg.solvent_scale(model, lam))` (Oberflächen-Typ = Optik-Typ, λ je Residuenname, OQ-29) und
   `builder.add_image_charges` mit den Perlenladungen.
+- Gemischte Auflösung (Stufe 1b): `cg.mixed_resolution(spec, optics, model)` → `MixedSystem`
+  (SystemSpec: erst Atome, dann Perlen; Typen atomistisch unverändert, Perlentypen dahinter);
+  LJ Atom–Perle nach Lorentz-Berthelot aus der Paartabelle (OQ-28), nur Debye-Hückel; Wand-λ über
+  `cg.mixed_solvent_scale`, Zeitschritt nach dem atomistischen Teil.
 
 ## 4. Module
 

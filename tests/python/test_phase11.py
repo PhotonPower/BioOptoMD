@@ -874,3 +874,328 @@ def test_igg_example_resume(tmp_path, monkeypatch):
         for key in ("height", "contacts", "cosines", "state", "time_ns"):
             np.testing.assert_array_equal(a[key], b[key], err_msg=key)
     assert (tmp_path / "part" / "summary.json").exists()
+
+
+# --- 11.5 Gemischte Auflösung (ADR 0017 Punkt 5, OQ-28) ---------------------------------------
+
+
+def _mixed_system(gap_nm=0.5, box=10.0, perturb_nm=0.02):
+    """12-nt-Strang (atomistisch, AMBER OL15, wie examples/aptamer_on_graphene) und CG-Ubiquitin
+    nebeneinander über Gold: kleinster Abstand Atom–Perle ≈ ``gap_nm``, unterste Perle 0.6 nm über
+    der obersten Goldlage; Ubiquitin mit zwei Domänen (Gō-Paare dazwischen), Perlen um σ =
+    ``perturb_nm`` aus der nativen Struktur gestört (sonst wären Bindungs-, Winkel- und Gō-Kräfte der Perlen null
+    und ihre Form ungeprüft). Returns (MixedSystem, Ankeratom)."""
+    import importlib.util
+
+    from biooptomd import builder, cg, surface
+
+    path = Path(__file__).resolve().parents[2] / "examples" / "aptamer_on_graphene"
+    spec_ = importlib.util.spec_from_file_location("aptamer_on_graphene",
+                                                   path / "aptamer_on_graphene.py")  # fmt: skip
+    ex = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(ex)
+    spec, anchor, _, _, _ = ex.load_strand()
+    spec.positions = spec.positions + [(box - ex.BOX_NM[0]) / 2, (box - ex.BOX_NM[1]) / 2, 0.0]
+    optics = builder.optical_tables(spec, anchor_atoms=[anchor],
+                                    table=builder.calibrate_optics("dna")[0])  # fmt: skip
+    m = cg.enm_go_from_pdb(UBQ, domains=[[("A", 1, 35)], [("A", 41, 76)]])  # mit Gō-Paaren
+    z_top = surface.MATERIALS["gold"].z_top_nm
+    p = m.spec.positions + np.random.default_rng(1105).normal(
+        0.0, perturb_nm, m.spec.positions.shape
+    )
+    m.spec.positions = p
+    shift = -p.mean(axis=0) + [box / 2 + 4.0, box / 2, 0.0]
+    shift[2] = z_top + 0.6 - p[:, 2].min()
+    for _ in range(1000):  # Perlen in −x an den Strang heranschieben
+        d = np.linalg.norm(spec.positions[:, None, :] - (p + shift)[None, :, :], axis=-1).min()
+        if d <= gap_nm:
+            break
+        shift[0] -= 0.01
+    else:
+        raise RuntimeError("_mixed_system: kein Kontakt Atom–Perle")
+    return cg.mixed_resolution(spec, optics, m, bead_shift_nm=shift), anchor
+
+
+def _part(spec, idx):
+    """Teilsystem (zusammenhängender Indexbereich ``idx``) eines SystemSpec ohne Terme über die
+    Grenze."""
+    import dataclasses
+
+    lo, hi = int(idx[0]), int(idx[-1]) + 1
+    keep = {}
+    counts = {"bonds": ("bond_k", "bond_r0"), "angles": ("angle_k", "angle_theta0", "angle_form"),
+              "torsions": ("torsion_k", "torsion_n", "torsion_phase"),
+              "pairs14": ("pair_qq", "pair_sigma", "pair_eps", "pair_form")}  # fmt: skip
+    for key, params in counts.items():
+        a = np.asarray(spec.bonded[key])
+        sel = (a.min(axis=1) >= lo) & (a.max(axis=1) < hi) if len(a) else np.zeros(0, bool)
+        keep[key] = (a[sel] - lo).astype(np.int32)
+        for p in params:
+            keep[p] = np.asarray(spec.bonded[p])[sel]
+    ex = np.asarray(spec.excluded)
+    ex = ex[(ex.min(axis=1) >= lo) & (ex.max(axis=1) < hi)] - lo
+    sl = slice(lo, hi)
+    return dataclasses.replace(
+        spec, masses=spec.masses[sl], charges=spec.charges[sl], sigma=spec.sigma[sl],
+        epsilon=spec.epsilon[sl], bonded=keep, excluded=ex.astype(np.int32),
+        elements=spec.elements[sl], positions=spec.positions[sl], atom_names=spec.atom_names[sl],
+        residue_names=spec.residue_names[sl],
+    )  # fmt: skip
+
+
+def _bonded_reference(x, topo, kappa, eps_r, box):
+    """Kovalente Terme je Form: Winkel harmonisch (0) / kosinus-harmonisch (1), Paare 12-6 (0) /
+    Gō 12-10 (1)."""
+    out = {"bond": ref.bonds(x, topo["bonds"], topo["bond_k"], topo["bond_r0"], box),
+           "torsion": ref.torsions(x, topo["torsions"], topo["torsion_k"], topo["torsion_n"],
+                                   topo["torsion_phase"], box)}  # fmt: skip
+    af, pf = np.asarray(topo["angle_form"]), np.asarray(topo["pair_form"])
+    e, f = 0.0, np.zeros_like(x)
+    for form, fn in ((0, ref.angles), (1, ref.angles_cosine)):
+        s = af == form
+        ei, fi = fn(x, topo["angles"][s], topo["angle_k"][s], topo["angle_theta0"][s], box)
+        e, f = e + ei, f + fi
+    out["angle"] = (e, f)
+    e, f = 0.0, np.zeros_like(x)
+    for form, fn in ((0, ref.pairs14), (1, ref.pairs_go1210)):
+        s = pf == form
+        ei, fi = fn(x, topo["pairs14"][s], topo["pair_qq"][s], topo["pair_sigma"][s],
+                    topo["pair_eps"][s], kappa, eps_r, box)  # fmt: skip
+        e, f = e + ei, f + fi
+    out["pair14"] = (e, f)
+    return out
+
+
+@pytest.mark.reference
+def test_mixed_resolution():
+    """Phase 11.5 (ADR 0017 Punkt 5): atomistischer 12-nt-Strang (AMBER OL15) und CG-Ubiquitin
+    (76 Perlen) in einem Kontext über Gold mit Wand und Bildladungen.
+
+    Aufbau: Perlenindizes um n_Atome verschoben, Listen und Formen je Teil erhalten (atomistisch
+    harmonische Winkel/12-6-Paare, CG kosinus-harmonisch/Gō), keine Ausschlüsse zwischen Atomen und
+    Perlen, LJ Atom–Perle nach Lorentz-Berthelot (ASSUMPTION(OQ-28)), Optik-/Oberflächen-Typen
+    aneinandergehängt (atomistische unverändert inkl. Anker-Typ 0), λ je Teil
+    (``cg.mixed_solvent_scale``).
+
+    Kräfte und Energien des Kontexts (kleinster Abstand Atom–Perle 0.5 nm; zwei Replicas mit κ für
+    0.15 und 0.05 mol/L) gegen die vollständige NumPy-Referenz (kovalent je Form mit FP32-gerundeten
+    Parametern wie auf der GPU, Nonbonded, Wand, Bilder): Energie je Term rel. 1e-5; Kraft max.
+    1e-4 der größten RMS-Kraft eines kovalenten bzw. des Nonbonded-Terms wie im Gesamtsystemtest in
+    Phase 4 (die FP32-Fehler skalieren mit den Einzelbeiträgen, im Strang RMS ≈ 100–200 kJ/mol/nm,
+    nicht mit der fast ausgeglichenen Summe, RMS ≈ 40); die Kräfte auf die Perlen (ohne die großen
+    kovalenten Kräfte des Strangs) max. 1e-4 ihrer eigenen RMS-Kraft. Padding-Atome ohne Kraft.
+    Dazu die Atom–Perle-Wechselwirkung allein (Kontext minus getrennte Teile, nur
+    Nonbonded) gegen ihre Referenz: Kraft max. 1e-4 ihrer RMS-Kraft; Energie als Differenz großer
+    Summen rel. 1e-4 bzw. absolut 1e-6 der Nonbonded-Gesamtenergie."""
+    import dataclasses
+
+    import surface_ref
+    from image_charge_ref import image_charges
+    from nonbonded_ref import nonbonded
+
+    from biooptomd import _core as core
+    from biooptomd import builder, cg, surface
+    from biooptomd import nonbonded as nb
+
+    box = 10.0
+    mx, anchor = _mixed_system(box=box)
+    s, m = mx.spec, mx.model
+    na, nb_ = len(mx.atoms), len(mx.beads)
+    n = s.n_atoms
+    assert nb_ == 76 and n == na + nb_ and na > 300
+    np.testing.assert_array_equal(mx.beads, np.arange(na, n))
+    assert mx.types[anchor] == 0 and mx.types[:na].max() < mx.n_atom_types
+    np.testing.assert_array_equal(mx.types[na:], m.types - 1 + mx.n_atom_types)
+    assert list(mx.names[mx.n_atom_types :]) == list(m.names[1:])
+    np.testing.assert_array_equal(mx.alpha[mx.types[na:]], m.alpha[m.types])
+    np.testing.assert_array_equal(mx.volume[mx.types[na:]], m.volume[m.types])
+    cb = m.spec.bonded
+    for key in ("bonds", "angles", "pairs14"):
+        k = len(cb[key])
+        np.testing.assert_array_equal(s.bonded[key][-k:], cb[key] + na)
+        assert s.bonded[key][:-k].max() < na
+    assert not np.any(s.bonded["angle_form"][: -len(cb["angles"])])
+    assert np.all(s.bonded["angle_form"][-len(cb["angles"]) :] == 1)
+    assert not np.any(s.bonded["pair_form"][: -len(cb["pairs14"])])
+    assert np.all(s.bonded["pair_form"][-len(cb["pairs14"]) :] == 1)
+    ex = s.excluded
+    assert len(ex) > len(m.spec.excluded)
+    assert not np.any((ex.min(axis=1) < na) & (ex.max(axis=1) >= na)), "Ausschluss Atom–Perle"
+    assert s.gb_radius is None
+
+    lam = cg.mixed_solvent_scale(mx, atom_lam=0.6, lam={"LYS": 0.5})
+    assert lam[0] == 0.0 and np.all(lam[1 : mx.n_atom_types] == 0.6)
+    bead_lam = lam[mx.types[na:]]
+    assert np.all(bead_lam[s.residue_names[na:] == "LYS"] == 0.5)
+    assert np.all(bead_lam[s.residue_names[na:] != "LYS"] == 1.0)
+    for bad in ({"atom_lam": 0.0}, {"atom_lam": np.nan}, {"lam": {"TRP": 0.5}}):
+        with pytest.raises(ValueError):
+            cg.mixed_solvent_scale(mx, **bad)
+
+    eps_w = nb.water_permittivity(300.0)
+    kappa = np.array([float(nb.debye_kappa(i, 300.0, eps_w)) for i in (0.15, 0.05)])
+
+    def make(spec, types, wall=True, image=True):
+        ctx, info = builder.build_context(spec, 2, (box, box), 300.0, 0.15, kappa=kappa,
+                                          types=types, r_cutoff=4.0)  # fmt: skip
+        t = surface.wall_table("gold", info.lj_table, lam[: types.max() + 1])
+        if wall:
+            ctx.add_planar_surface(t["prefactor"], t["sigma"], form=t["form"], delta=t["delta"],
+                                   z0=0.0)  # fmt: skip
+        if image:
+            builder.add_image_charges(ctx, info, "gold")
+        ctx.compute_forces()
+        return ctx, info, t
+
+    ctx, info, t = make(s, mx.types)
+    la, lb = info.lj_types[0], info.lj_types[na]  # LJ Atom–Perle nach Lorentz-Berthelot
+    assert info.lj_table[la, lb, 0] == pytest.approx(0.5 * (s.sigma[0] + s.sigma[na]), rel=1e-6)
+    assert info.lj_table[la, lb, 1] == pytest.approx(np.sqrt(s.epsilon[0] * s.epsilon[na]),
+                                                     rel=1e-6)  # fmt: skip
+
+    x = ctx.positions_precise()[:, :n, :3].astype(np.float64)
+    f_gpu = ctx.forces()[:, :n, :3].astype(np.float64)
+    e_gpu = ctx.energies()
+    terms = list(core.ENERGY_TERMS)
+    z_top = surface.MATERIALS["gold"].z_top_nm
+    c = t["prefactor"][mx.types, info.lj_types].astype(np.float64)
+    sig = t["sigma"][mx.types, info.lj_types].astype(np.float64)
+    bx = (box, box)
+    topo32 = {k: (v.astype(np.float32).astype(np.float64) if v.dtype.kind == "f" else v)
+              for k, v in ((k, np.asarray(v)) for k, v in s.bonded.items())}  # fmt: skip
+    for r in range(2):
+        kr, er = kappa[r], info.eps_r[r]
+        d = np.linalg.norm(x[r, :na, None, :] - x[r, None, na:, :], axis=-1).min()
+        assert 0.45 < d < 0.55
+        want = _bonded_reference(x[r], topo32, kr, er, bx)
+        want["nonbonded"] = nonbonded(x[r], s.charges, info.lj_types, info.lj_table, s.excluded,
+                                      bx, kr, er, info.r_switch, info.r_cutoff)  # fmt: skip
+        e_w, f_w, clamped = surface_ref.wall(x[r, :, 2], t["form"], c, sig, t["delta"], 0.0)
+        assert not clamped.any()
+        f_wall = np.zeros_like(x[r])
+        f_wall[:, 2] = f_w
+        want["surface"] = (e_w.sum(), f_wall)
+        want["image"] = image_charges(x[r], s.charges, bx, z_top, 1.0, kr, er, info.r_switch,
+                                      info.r_cutoff)  # fmt: skip
+        for term, (e_ref, _) in want.items():
+            got = e_gpu[r, 1 + terms.index(term)]
+            assert got == pytest.approx(e_ref, rel=1e-5, abs=1e-6), (r, term, got, e_ref)
+        f_ref = sum(f for _, f in want.values())
+        scale = max(_rms(want[k][1]) for k in ("bond", "angle", "torsion", "pair14", "nonbonded"))
+        err = np.abs(f_gpu[r] - f_ref).max() / scale
+        err_b = np.abs(f_gpu[r, na:] - f_ref[na:]).max() / _rms(f_ref[na:])
+        rms_b = {k: _rms(want[k][1][na:]) for k in ("bond", "angle", "pair14")}
+        print(f"Replica {r}: Perlen max. Kraftfehler {err_b:.1e} ihrer RMS-Kraft; RMS kovalent der "
+              f"Perlen {rms_b}")  # fmt: skip
+        assert err_b < 1e-4
+        assert min(rms_b.values()) > 1.0  # gestörte Struktur: kovalente Perlenterme wirken
+        print(f"Replica {r}: max. Kraftfehler {err:.1e} der größten Term-RMS-Kraft ({scale:.0f}, "
+              f"Summe {_rms(f_ref):.0f} kJ/mol/nm); E_Wand {e_w.sum():.1f}, "
+              f"E_Bild {want['image'][0]:.1f}, E_nb {want['nonbonded'][0]:.1f} kJ/mol")  # fmt: skip
+        assert err < 1e-4
+
+    # Atom–Perle-Wechselwirkung allein: Kontext minus getrennte Teile, nur Nonbonded (kovalente
+    # Kräfte mit k = 0, sonst ginge deren FP32-Rundung in die kleine Differenz ein)
+    zero = {"bond_k", "angle_k", "torsion_k", "pair_qq", "pair_eps"}
+    s0 = dataclasses.replace(s, bonded={k: (np.zeros_like(v) if k in zero else v)
+                                        for k, v in s.bonded.items()})  # fmt: skip
+    only, info_o, _ = make(s0, mx.types, wall=False, image=False)
+    ctx_a, _, _ = make(_part(s0, mx.atoms), mx.types[:na], wall=False, image=False)
+    ctx_b, _, _ = make(_part(s0, mx.beads), mx.types[na:], wall=False, image=False)
+    f_x = only.forces()[:, :n, :3].astype(np.float64)
+    f_x[:, :na] -= ctx_a.forces()[:, :na, :3]
+    f_x[:, na:] -= ctx_b.forces()[:, :nb_, :3]
+    col = 1 + terms.index("nonbonded")
+    e_x = only.energies()[:, col] - ctx_a.energies()[:, col] - ctx_b.energies()[:, col]
+    lt, tab = info_o.lj_types, info_o.lj_table
+    ex_a = ex[ex.max(axis=1) < na]
+    ex_b = ex[ex.min(axis=1) >= na] - na
+    for r in range(2):
+        kr, er, rs, rc = kappa[r], info_o.eps_r[r], info_o.r_switch, info_o.r_cutoff
+        e_all, f_all = nonbonded(x[r], s.charges, lt, tab, ex, bx, kr, er, rs, rc)
+        ea, fa = nonbonded(x[r, :na], s.charges[:na], lt[:na], tab, ex_a, bx, kr, er, rs, rc)
+        eb, fb = nonbonded(x[r, na:], s.charges[na:], lt[na:], tab, ex_b, bx, kr, er, rs, rc)
+        f_ref = f_all.copy()
+        f_ref[:na] -= fa
+        f_ref[na:] -= fb
+        e_ref = e_all - ea - eb
+        err = np.abs(f_x[r] - f_ref).max() / _rms(f_ref)
+        print(f"Replica {r}: E_Atom–Perle {e_ref:.4f} kJ/mol (GPU {e_x[r]:.4f}), max. Kraftfehler "
+              f"{err:.1e} ihrer RMS-Kraft")  # fmt: skip
+        assert abs(e_ref) > 1e-2  # die Teile wechselwirken
+        assert e_x[r] == pytest.approx(e_ref, rel=1e-4, abs=1e-6 * abs(e_all))
+        assert err < 1e-4
+    assert not ctx.forces()[:, n:].any(), "Padding-Atome mit Kraft"
+    assert ctx.status() == 0
+
+    # Fehlerpfade und GB-Warnung
+    a_spec = _part(s, mx.atoms)
+    opt = (mx.types[:na], mx.alpha[: mx.n_atom_types], mx.volume[: mx.n_atom_types],
+           mx.names[: mx.n_atom_types])  # fmt: skip
+    bad_types = mx.types[:na].copy()
+    bad_types[0] = mx.n_atom_types
+    for bad in ((bad_types, *opt[1:]), (mx.types[: na - 1], *opt[1:]),
+                (opt[0], opt[1], opt[2][:-1], opt[3])):  # fmt: skip
+        with pytest.raises(ValueError):
+            cg.mixed_resolution(a_spec, bad, m)
+    with pytest.raises(ValueError):
+        cg.mixed_resolution(dataclasses.replace(a_spec, positions=None), opt, m)
+    gb = dataclasses.replace(a_spec, gb_radius=np.full(na, 0.15), gb_scale=np.full(na, 0.8))
+    with pytest.warns(RuntimeWarning, match="Debye-Hückel"):
+        assert cg.mixed_resolution(gb, opt, m).spec.gb_radius is None
+
+
+@pytest.mark.reference
+def test_mixed_resolution_dynamics():
+    """Phase 11.5: Dynamik des gemischten Systems (Strang + CG-Ubiquitin über Gold, Wand und
+    Bildladungen; Zeitschritt nach dem atomistischen Teil, ADR 0017 Punkt 5).
+
+    (a) NVE (γ = 0) bei Δt = 1 fs über 10 ps, zwei Replicas mit Maxwell-Geschwindigkeiten bei 300 K:
+    Drift (Regressionssteigung) < 1e-4 kJ/mol/ps je Teilchen und Fluktuation < 1e-3 · ⟨E_kin⟩ wie
+    der atomistische NVE-Test in Phase 4. (b) Δt = 4 fs mit HMR und H-Constraints, Langevin 300 K,
+    Anker auf Gold, 100 ps: Statuswort 0, alles endlich, kein Teilchen unter der obersten Goldlage."""
+    from biooptomd import builder, cg, surface, units
+
+    box = 10.0
+    mx, anchor = _mixed_system(box=box, perturb_nm=0.0)  # native Perlenstruktur
+    s = mx.spec
+    n = s.n_atoms
+    lam = cg.mixed_solvent_scale(mx)
+    z_top = surface.MATERIALS["gold"].z_top_nm
+
+    def make(**kw):
+        ctx, info = builder.build_context(s, 2, (box, box), 300.0, 0.15, types=mx.types, **kw)
+        t = surface.wall_table("gold", info.lj_table, lam)
+        ctx.add_planar_surface(t["prefactor"], t["sigma"], form=t["form"], delta=t["delta"], z0=0.0)
+        builder.add_image_charges(ctx, info, "gold")
+        return ctx, info
+
+    ctx, _ = make()
+    rng = np.random.default_rng(115)
+    v = rng.normal(0.0, 1.0, (2, n, 3)) * np.sqrt(units.KB * 300.0 / s.masses)[None, :, None]
+    v -= (v * s.masses[None, :, None]).sum(axis=1, keepdims=True) / s.masses.sum()
+    ctx.set_velocities(v)
+    dt = 0.001
+    ctx.set_integrator(dt, 0.0, seed=0)
+    tracker = ctx.add_energy_tracker(stride=10, capacity=1000)
+    ctx.step(10000)
+    res = tracker.result()
+    en = res["energies"]
+    total = en[:, :, 0] + en[:, :, 1:].sum(axis=2)
+    t_ps = res["steps"] * dt
+    slope = np.array([np.polyfit(t_ps, total[r], 1)[0] for r in range(2)])
+    fluct = total.std(axis=1) / en[:, :, 0].mean(axis=1)
+    print(f"NVE 1 fs: Drift je Teilchen {slope / n} kJ/mol/ps, Fluktuation rel. {fluct}")
+    assert np.all(np.abs(slope) / n < 1e-4)
+    assert np.all(fluct < 1e-3)
+    assert ctx.status() == 0
+
+    ctx, _ = make(hmr=True, constraints=True)
+    builder.add_anchors(ctx, [anchor], height_nm=s.positions[anchor, 2] - z_top, z_top_nm=z_top)
+    ctx.set_integrator(0.004, 1.0, seed=7)
+    ctx.step(25000)
+    x = ctx.positions_precise()[:, :n, :3]
+    print(f"4 fs: z_min {x[..., 2].min():.3f} nm, z_max {x[..., 2].max():.2f} nm")
+    assert ctx.status() == 0
+    assert np.isfinite(x).all() and np.isfinite(ctx.energies()).all()
+    assert x[..., 2].min() > z_top, "Teilchen durch die Wand"

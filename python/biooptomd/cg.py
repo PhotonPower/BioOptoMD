@@ -1,6 +1,9 @@
 """Coarse-Grained-Modelle (ADR 0017, ROADMAP Phase 11).
 
 Stufe 1: Proteine (Antikörper) als Cα-Netz mit Gō-Kontakten (:func:`enm_go_from_pdb`).
+Stufe 1b: gemischte Auflösung, atomistisches System und CG-Modell in einem Kontext
+(:func:`mixed_resolution`, :func:`mixed_solvent_scale`; LJ Atom–Perle nach Lorentz-Berthelot,
+OQ-28).
 
 - Perle je Residuum am Cα; Masse = Residuenmasse (Summenformel der Residue im Peptid,
   :data:`biooptomd.builder.ELEMENT_MASS`, H₂O am letzten Residuum jeder Kette), Ladung bei pH 7
@@ -331,3 +334,144 @@ def solvent_scale(model: CGModel, lam=None) -> np.ndarray:
     if bad:
         raise ValueError(f"solvent_scale: λ ∈ (0, 1] verlangt, erhalten {bad}")
     return np.array([0.0] + [float(lam.get(r, 1.0)) for r in residues])
+
+
+# --- Gemischte Auflösung (ADR 0017 Punkt 5, Stufe 1b) ------------------------------------------
+
+_INDEX_KEYS = {"bonds": 2, "angles": 3, "torsions": 4, "pairs14": 2}  # Spaltenzahl je Liste
+
+
+@dataclass
+class MixedSystem:
+    """Ergebnis von :func:`mixed_resolution`: atomistischer Teil und CG-Modell in einem System.
+
+    Attributes:
+        spec: :class:`biooptomd.builder.SystemSpec` (erst die Atome, dann die Perlen).
+        model: das CG-Modell (Perlenindizes darin lokal, im System um ``n_atoms`` verschoben).
+        atoms, beads: Teilchenindizes des atomistischen bzw. CG-Teils im System.
+        types: Optik-/Oberflächen-Typ je Teilchen; Typen ``< n_atom_types`` sind die atomistischen
+            (unverändert, Typ 0 = Anker/keine Wand), danach die Perlentypen des Modells.
+        alpha, volume: α′ und v je Typ [nm³]; names: Name je Typ.
+        n_atom_types: Anzahl atomistischer Typen (inklusive Typ 0).
+    """
+
+    spec: builder.SystemSpec
+    model: CGModel
+    atoms: np.ndarray
+    beads: np.ndarray
+    types: np.ndarray
+    alpha: np.ndarray
+    volume: np.ndarray
+    names: np.ndarray
+    n_atom_types: int
+
+
+def _names(spec: builder.SystemSpec, attr: str) -> np.ndarray:
+    v = getattr(spec, attr)
+    return np.full(spec.n_atoms, "") if v is None else np.asarray(v).astype(str)
+
+
+def mixed_resolution(spec: builder.SystemSpec, optics, model: CGModel, *,
+                     bead_shift_nm=(0.0, 0.0, 0.0)) -> MixedSystem:  # fmt: skip
+    """Atomistisches System und CG-Modell in einem Kontext (ADR 0017 Punkt 5, ROADMAP 11.5).
+
+    Die kovalenten Listen beider Teile werden aneinandergehängt (Perlenindizes um n_Atome
+    verschoben), atomistische Winkel und Paare behalten ihre Form (harmonisch in θ bzw. 12-6), die
+    des Modells ihre (kosinus-harmonisch bzw. Gō). Zwischen Atomen und Perlen gibt es keine
+    Ausschlüsse: Sie wechselwirken im Nonbonded-Kernel über LJ nach Lorentz-Berthelot aus Atom- und
+    Perlen-σ/ε (``nonbonded.lj_type_table``) und Debye-Hückel. ASSUMPTION(OQ-28): Lorentz-Berthelot
+    ohne Kalibrierung an atomistischen Kontakt-PMFs. Bekannte Grenzen dieser Annahme: Mit den
+    Default-Perlen (σ = 0.4 nm) kommen Atome bis ≈ 0.4 nm an ein Cα heran, wo real Rückgrat und
+    Seitenkette liegen (Ausschlussvolumen unterschätzt, das Atom kann das CG-Protein teilweise
+    durchdringen); Atome mit ε = 0 (manche H) stoßen Perlen gar nicht ab; die Perlenladung sitzt am
+    Cα statt am Seitenkettenende.
+
+    Grenzen: nur Debye-Hückel (Perlen haben keine GB-Parameter; GB-Felder von ``spec`` entfallen mit
+    Warnung). Der Zeitschritt richtet sich nach dem atomistischen Teil (flexibel 1 fs, NVE getestet;
+    mit ``hmr=True, constraints=True`` 4 fs). Weiter mit
+    ``builder.build_context(mixed.spec, ..., types=mixed.types)``; Wand-λ über
+    :func:`mixed_solvent_scale`, Optik über ``mixed.alpha``/``mixed.volume``.
+
+    Args:
+        spec: atomistisches System (z. B. aus ``builder.from_openmm``) mit Positionen [nm].
+        optics: (types (n,), alpha [nm³] (T,), volume [nm³] (T,), names (T,)) des atomistischen
+            Teils, z. B. aus ``builder.optical_tables(spec, anchor_atoms, table)``.
+        model: CG-Modell aus :func:`enm_go_from_pdb`.
+        bead_shift_nm: Verschiebung der Perlenpositionen [nm] (3,).
+
+    Returns:
+        :class:`MixedSystem`.
+    """
+    a_types, a_alpha, a_volume, a_names = optics
+    a_types = np.asarray(a_types, np.int32)
+    n_at = len(np.asarray(a_alpha))
+    if a_types.shape != (spec.n_atoms,) or not 0 <= a_types.min() <= a_types.max() < n_at:
+        raise ValueError("mixed_resolution: optics passt nicht zu spec (types (n,), < len(alpha))")
+    if not len(a_volume) == len(a_names) == n_at:
+        raise ValueError("mixed_resolution: alpha, volume und names brauchen gleiche Länge")
+    if spec.positions is None or model.spec.positions is None:
+        raise ValueError("mixed_resolution: beide Teile brauchen Positionen")
+    if spec.gb_radius is not None:
+        warnings.warn(
+            "mixed_resolution: GB-Parameter des atomistischen Teils entfallen, das gemischte System "
+            "unterstützt nur Debye-Hückel (Perlen ohne GB-Parameter)",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    cs = model.spec
+    na, nb = spec.n_atoms, cs.n_atoms
+
+    bonded = {}
+    for k in builder.BONDED_KEYS:
+        a, b = np.asarray(spec.bonded[k]), np.asarray(cs.bonded[k])
+        if k in _INDEX_KEYS:  # leere Listen auch als (0,) zulassen
+            w = _INDEX_KEYS[k]
+            a, b = a.astype(np.int32).reshape(-1, w), (b + na).astype(np.int32).reshape(-1, w)
+        bonded[k] = np.concatenate([a, b])
+    forms = {"angle_form": "angles", "pair_form": "pairs14"}  # fehlende Form = 0 (atomistisch)
+    for k, ref in forms.items():
+        if k in spec.bonded or k in cs.bonded:
+            parts = [np.asarray(s.bonded[k], np.int32) if k in s.bonded
+                     else np.zeros(len(s.bonded[ref]), np.int32) for s in (spec, cs)]  # fmt: skip
+            bonded[k] = np.concatenate(parts)
+    excluded = np.concatenate([np.asarray(spec.excluded, np.int32).reshape(-1, 2),
+                               np.asarray(cs.excluded, np.int32).reshape(-1, 2) + na])  # fmt: skip
+    shift = np.asarray(bead_shift_nm, np.float64).reshape(3)
+    mixed = builder.SystemSpec(
+        masses=np.concatenate([spec.masses, cs.masses]).astype(np.float64),
+        charges=np.concatenate([spec.charges, cs.charges]).astype(np.float64),
+        sigma=np.concatenate([spec.sigma, cs.sigma]).astype(np.float64),
+        epsilon=np.concatenate([spec.epsilon, cs.epsilon]).astype(np.float64),
+        bonded=bonded, excluded=excluded,
+        elements=np.concatenate([_names(spec, "elements"), _names(cs, "elements")]),
+        positions=np.concatenate([np.asarray(spec.positions, np.float64), cs.positions + shift]),
+        atom_names=np.concatenate([_names(spec, "atom_names"), _names(cs, "atom_names")]),
+        residue_names=np.concatenate([_names(spec, "residue_names"), _names(cs, "residue_names")]),
+    )  # fmt: skip
+    types = np.concatenate([a_types, model.types - 1 + n_at]).astype(np.int32)
+    alpha = np.concatenate([np.asarray(a_alpha, np.float32), model.alpha[1:]])
+    volume = np.concatenate([np.asarray(a_volume, np.float32), model.volume[1:]])
+    names = np.concatenate([np.asarray(a_names).astype(str), model.names[1:].astype(str)])
+    return MixedSystem(mixed, model, np.arange(na), np.arange(na, na + nb), types, alpha, volume,
+                       names, n_at)  # fmt: skip
+
+
+def mixed_solvent_scale(system: MixedSystem, atom_lam=1.0, lam=None) -> np.ndarray:
+    """Wand-λ (dimensionslos) je Oberflächen-Typ eines :class:`MixedSystem` für
+    ``surface.wall_table``.
+
+    Args:
+        system: Ergebnis von :func:`mixed_resolution`.
+        atom_lam: λ der atomistischen Typen, Skalar oder (n_atom_types,) (Index 0 wird ignoriert);
+            ASSUMPTION(OQ-05) wie atomistisch.
+        lam: dict Residuenname → λ der Perlen wie in :func:`solvent_scale` (OQ-29).
+
+    Returns:
+        λ (n_types,) float64, Typ 0 = 0.
+    """
+    n_at = system.n_atom_types
+    a = np.broadcast_to(np.asarray(atom_lam, np.float64), (n_at,)).copy()
+    a[0] = 0.0
+    if not ((a[1:] > 0.0) & (a[1:] <= 1.0)).all():
+        raise ValueError("mixed_solvent_scale: λ ∈ (0, 1] für atomistische Typen >= 1")
+    return np.concatenate([a, solvent_scale(system.model, lam)[1:]])
