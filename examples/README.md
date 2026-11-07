@@ -61,3 +61,23 @@ obwohl die Walker die Leiter gut durchlaufen (2620 Rundläufe). Die Orientierung
 λ = 1 nicht ergodisch; „flach“ ist eine Folge der unkalibrierten Wand, keine Vorhersage (Neulauf
 nach OQ-29). Ein Walker erreicht die Oberfläche in 2 µs nie: Bei γ = 1/ps diffundiert das ganze
 IgG nur mit ≈ 17 µm²/s (OQ-31).
+
+## `oq29_calibration/`
+Kalibrierung der CG-Wand je Residuum (OQ-29, Stufen A/B; Plan in `docs/OPEN_QUESTIONS.md`
+§OQ-29). `residue_pmf.py` baut Ace-X-NMe (ff14SB + GBn2, `pdbfixer` für die Seitenkette, His als
+HID/HIE/HIP) und rechnet Umbrella-Fenster auf die z-Lage des Cα über der obersten Goldlage
+(0.20–3.00 nm, 57 Fenster × 3 Starts als Replicas eines Kontexts, HMR + Constraints 4 fs,
+Bildladungen; Höhe des Schwerpunkts wird mitgeschrieben), fortsetzbar über `checkpoint.npz`.
+Alle Höhen beziehen sich auf die oberste Au-Lage z_top (0.118 nm über dem Wandursprung z0 = 0). `analyse_pmf.py` liefert je Lauf PMF, Tiefe,
+Lage des Minimums und Exzesslänge K (Konstante über W = a + b/z³ am Schwanz angebunden, Rest bis
+∞ analytisch), Unsicherheit aus den Starts.
+
+```bash
+python examples/oq29_calibration/residue_pmf.py --residues PHE --lam 0.3 --ns 20 --out runs/oq29
+python examples/oq29_calibration/analyse_pmf.py runs/oq29/PHE_lam0.3 --skip-ns 2
+```
+
+Durchsatz (RTX 3090, Ace-Phe-NMe, 171 Replicas): ≈ 1050 ns/Tag je Replica, ein Lauf mit 20 ns je
+Fenster also ≈ 0.5 h. Die langen Läufe gehören auf den Server (`SERVER.md`, Auftrag für den
+Agenten dort). K reagiert exponentiell auf die PMF: σ(K)/K ≈ β σ(ΔW), für 10 % in K braucht es
+σ(W) ≈ 0.25 kJ/mol zwischen Mulde und Schwanz.

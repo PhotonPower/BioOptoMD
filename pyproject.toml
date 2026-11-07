@@ -13,7 +13,7 @@ dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
 test = ["pytest>=8", "scipy", "cupy-cuda12x"]
-reference = ["openmm>=8.1", "parmed"]
+reference = ["openmm>=8.1", "parmed", "pdbfixer>=1.10"]
 dev = ["ruff", "pre-commit"]
 
 [tool.scikit-build]

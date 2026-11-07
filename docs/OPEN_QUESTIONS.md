@@ -298,9 +298,13 @@ x/y und Orientierungen; `add_umbrella_z` mit Ein-Atom-Gruppe), denn die Perle si
 (ADR 0017 Punkt 2). Kalibriergröße ist die Exzesslänge K_X = ∫₀^{z_c} (e^{−βW_X} − 1) dz [nm]
 (ohne Standardzustand; z_c ≈ 2.5–3 nm). Korrektur 2026-11-07: K hängt von der Teilungsfläche ab –
 liegt die Koordinate um d weiter außen (z. B. Schwerpunkt statt Cα, d ≈ 0.1–0.4 nm), sinkt K um d.
-Mit derselben Koordinate (Cα) in beiden Modellen und derselben Untergrenze 0 = z_top (= Ursprung
-z0 der CG-Wand) entfällt diese Verschiebung für alle Residuen. Die Perle hat einen analytischen PMF
-W_CG(z) = V_93(z; C, σ_iw) + Selbstbild (ADR 0013); C und σ_iw je Residuum folgen ohne MD aus
+Mit derselben Koordinate (Cα) in beiden Modellen und derselben Untergrenze entfällt diese
+Verschiebung für alle Residuen. Bezugsebenen: Die 9-3-Wand hat ihren Ursprung z0 = 0 (atomistisch
+und CG gleich), Bildebene und Teilungsfläche liegen in der obersten Au-Lage z_top = 0.118 nm
+darüber; alle z sind Höhen ζ über z_top. Die Perle hat daher den analytischen PMF
+W_CG(ζ) = V_93(ζ + z_top; C, σ_iw) + Selbstbild (ADR 0013), integriert über ζ ≥ 0 (mit V_93(ζ)
+verschöben sich K und z_min um 0.118 nm, für schwache Binder dominant). C und σ_iw je Residuum
+folgen ohne MD aus
 K_CG = K_X und z_min(CG) = z_min(X) (zwei Gleichungen, zwei Unbekannte). Prüfpunkt Stufe 4: Für
 schwache Binder dominiert das ausgeschlossene Volumen (σ_iw) in K, das System kann dann schlecht
 konditioniert sein (Kondition je Residuum angeben).
@@ -309,12 +313,22 @@ konditioniert sein (Kondition je Residuum angeben).
 0. Pipeline: Umbrella über den Schwerpunkt in z mit `add_com_pulling` (v = 0), WHAM in NumPy
    (`pymbar` ist keine Abhängigkeit), Validierung am einzelnen LJ-Atom gegen V_93 (4σ).
    *Umgesetzt 2026-11-07* (`biooptomd.umbrella`, `tests/python/test_umbrella.py`).
+   Stufen A/B *vorbereitet 2026-11-07* (`examples/oq29_calibration`, Läufe auf dem Server):
+   Fenster 0.20–3.00 nm (nicht nur bis 1.8 nm: die 9-3-Wand fällt wie z⁻³ ab und ist für ein
+   ganzes Peptid bei 2–3 nm noch ≈ 0.1–1 kJ/mol tief; Konstante über W = a + b/z³ am Schwanz).
+   K reagiert exponentiell auf die PMF, σ(K)/K ≈ β σ(ΔW). Literaturtiefen beziehen sich meist auf
+   den Schwerpunkt, unsere PMF auf den Cα; die Läufe schreiben die Höhe des Schwerpunkts mit, die
+   PMF des Schwerpunkts lässt sich mit den WHAM-Gewichten umgewichten (für Stufe A, Auswertung
+   noch zu schreiben). Ace-Pro-NMe: Cβ und Ring werden explizit gesetzt (sonst D-Pro mit cis-
+   Ace–Pro), Chiralität und trans-Peptidbindungen werden beim Aufbau geprüft.
 1. (A) Atomistisches λ an Ace-Phe-NMe festlegen: Ziel PMF-Tiefe 36–44 kJ/mol (GolP 43.6, Nachrechnung
    35.9 ± 9.8, hydrophiles Gold 43.9; Nawrocki & Cieplak 2014, Tab. 1, an der Quelle geprüft).
    Erwartet λ_atom ≈ 0.25–0.4 (Schätzung: bei λ = 1 sind Schweratome 10–13 kJ/mol tief). Prüfung an
    Ser/Gly; Abweichung > 5 kJ/mol bzw. 25 % ⇒ getrennte λ für polare/unpolare Atome (neue OQ).
 2. (B) Ace-X-NMe für alle 20 Residuen (His als HID/HIE/HIP), GBn2 mit ACE, Bildladungen, 0.15 M,
-   300 K; ≈ 33 Fenster (0.2–1.8 nm) × 3 Starts × 20–30 ns, HMR + Constraints 4 fs. Ergebnis ist eine
+   300 K; 57 Fenster (0.20–3.00 nm über z_top, Δ = 0.05 nm, k = 2000 kJ/mol/nm²) × 3 Starts ×
+   20 ns, HMR + Constraints 4 fs (`examples/oq29_calibration`). Cys nur eingeschränkt: real Au–S-Bindung
+   (Chemisorption, OQ-07), die Wand beschreibt nur Physisorption. Ergebnis ist eine
    Vorhersage der Engine; Gegenprobe Rangkorrelation und mittlerer Fehler gegen GolP/hydrophiles Gold.
 3. (C) Sensitivität: Debye-Hückel statt GB, 370 K, Ionenstärke für geladene Residuen.
 4. CG-Tabelle je Residuum aus K und z_min (NumPy, ohne MD) als Datei mit Quelle und Datum; Funktion

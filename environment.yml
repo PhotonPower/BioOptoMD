@@ -19,6 +19,7 @@ dependencies:
   - scikit-build-core
   - openmm>=8.1
   - parmed
+  - pdbfixer>=1.10
   - mdtraj
   - h5py
   - cupy

@@ -373,7 +373,9 @@ Abnahmetests (Vorschlag): siehe ADR 0016, Konsequenzen (`test_polarizability_gri
 
 6. Kalibrierung der CG-Wand je Residuum (OQ-29, Projektinhaber 2026-11-07: Tabelle direkt,
    sauberes Gold; Plan in OPEN_QUESTIONS §OQ-29), nach Abschluss des IgG-Laufs. Stufe 0 (Pipeline)
-   *umgesetzt 2026-11-07* (`biooptomd.umbrella`, `test_umbrella.py`).
+   *umgesetzt 2026-11-07* (`biooptomd.umbrella`, `test_umbrella.py`). Stufen A/B *vorbereitet
+   2026-11-07* (`examples/oq29_calibration`, `test_oq29_example.py`; Läufe auf dem Server nach
+   `SERVER.md`).
 
 Abnahmetests (Vorschlag): ADR 0017, Konsequenzen (`test_cg_forces_vs_openmm`,
 `test_enm_fluctuations_vs_anm`, `test_cg_nve`, `test_cosine_angle`, `test_cg_optics_sum_rule`).

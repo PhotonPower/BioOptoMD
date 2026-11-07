@@ -423,6 +423,25 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
   das Phase-4-Testsystem nutzt noch OL15 ohne Fluorophor.
 - Build auf der RTX 6000 Ada (laut PR #8: conda-forge-Workaround ohne Anaconda-ToS, CUDA 12.6, Python 3.12)
   ist mit dem leeren Modul belegt; Kontrolllauf der Phasen-Tests dort steht aus.
+- OQ-29 Stufen A/B vorbereitet (2026-11-07, Läufe auf dem Server): `examples/oq29_calibration`
+  – `residue_pmf.py` (Ace-X-NMe für 22 Residuen aus NeRF-Rückgrat + `pdbfixer` + `Modeller`,
+  ff14SB + GBn2, Aufbau bitgleich: Seeds und Reference-Plattform; Umbrella auf den Cα,
+  0.20–3.00 nm, 57 Fenster × 3 Starts; Startstruktur in `peptide.npz`, fortsetzbar),
+  `analyse_pmf.py` (WHAM je Start, Schwanz W = a + b/z³ über 2.2–2.9 nm, da die 9-3-Wand für ein
+  Peptid bei 2–3 nm noch ≈ 0.1–1 kJ/mol tief ist; K mit analytischem Rest bis ∞), `SERVER.md`
+  (Auftrag für den Agenten auf der RTX 6000 Ada). Tests `test_oq29_example.py`: Aufbau aller 22
+  Residuen (Atomzahl, Ladung, Cα, keine Überlappung, bitgleich), Auswertung gegen eine exakte PMF
+  (slow; K, Tiefe, z_min innerhalb 4σ, über sechs Seeds −1.7…+0.9σ, unverzerrt), Fortsetzen
+  bitgleich (GPU, 8 s). Durchsatz 3090: ≈ 1050 ns/Tag je Replica bei 171 Replicas (≈ 0.5 h je
+  Lauf mit 20 ns). Neu: `pdbfixer` in `environment.yml` und im Extra `reference`.
+  Review umgesetzt: Ace-Pro-NMe wurde als D-Pro mit cis-Ace–Pro gebaut (pdbfixer schließt den
+  Ring bei φ = −120° gespannt, die Minimierung invertierte den Cα) – jetzt Cβ (L) und Pro-Ring
+  explizit, Chiralität und trans-Peptidbindungen beim Aufbau geprüft und getestet; `SERVER.md`
+  startet Läufe losgelöst in tmux (conda.sh, `pipefail`, Exit-Marker); Bezugsebenen z0 = 0
+  (Wand) und z_top (Bildebene, Teilungsfläche) dokumentiert, Stufe 4 muss V_93(ζ + z_top)
+  verwenden; Schwerpunkthöhe wird mitgeschrieben (Umgewichtung für den Literaturvergleich);
+  Fortsetzen prüft Parameter und Atomnamen, Sperrdatei gegen zwei Prozesse; Auswertung je Lauf
+  fehlertolerant, Hälftenvergleich, z_min-Unsicherheit ≥ Bin/√12; Testmarker slow/reference.
 - OQ-29 Stufe 0 (2026-11-07): `biooptomd.umbrella` – `add_umbrella_z` (Fenster in z über
   `add_com_pulling`, v = 0), `sample_umbrella` (Z_G aus `extension`, ohne Positions-Download),
   `wham` (binned, log-Form, prüft Überlappung der Fenster und NaN), `excess_length` (K; Korrektur
@@ -447,8 +466,9 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 1. PR #22 aus dem Entwurf holen (nur auf Anfrage). Lange Läufe (OQ-29 Stufen A–D, IgG-Neulauf)
    nur auf einem Server (Projektinhaber 2026-11-07); auf dem Entwicklungsrechner nur kurze Tests.
    Dafür Skripte serverfertig vorbereiten (fortsetzbar, Ausgabe in ein Verzeichnis).
-2. OQ-29: Kalibrierung der CG-Wand nach OPEN_QUESTIONS §OQ-29; Stufe 0 erledigt, als Nächstes
-   Stufe A (Ace-Phe-NMe, λ_atom) bei freier GPU, vorher Durchsatztest mit vielen kleinen Replicas.
+2. OQ-29: Stufen A/B vorbereitet; Branch pushen (Projektinhaber), dann Auftrag
+   `examples/oq29_calibration/SERVER.md` an den Agenten auf dem Server geben; nach Stufe A legt
+   der Projektinhaber λ_atom fest.
 3. Abnahme-Commits 9.4/9.6 sind lokal per Merge durch den Stapel übernommen (#15 → … → #21 →
    `phase-11/cg-adr`) und am 2026-11-06 gepusht.
 4. Nachholen: Kontrolllauf auf der RTX 6000 Ada; Nsight Compute (Counter-Freigabe).

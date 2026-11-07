@@ -154,7 +154,7 @@ def excess_length(z, w, temperature_k: float):
     z[0] mit W ≫ k_BT zählt mit −1 je nm (ausgeschlossenes Volumen): K hängt daher von der
     Teilungsfläche z[0] ab: Liegt die Koordinate um d weiter außen (W'(z) = W(z − d), harter Kern
     darunter), sinkt K um d; wird z[0] um d angehoben, steigt K um d. Vergleiche daher nur mit
-    derselben Grenze (z. B. z_top = Ursprung der CG-Wand) und derselben Koordinate. NaN-Werte
+    derselben Grenze (z. B. oberste Au-Lage z_top) und derselben Koordinate. NaN-Werte
     (leere Bins) sind nicht erlaubt; z muss streng steigen.
 
     Returns:
