@@ -18,19 +18,32 @@ namespace {
 using detail::elementwise_grid;
 using detail::kElementwiseBlock;
 
-constexpr double kGraphiteShift = 0.61;  // a = 0.61 Δ im 10-4-3-Potential (Steele)
+// a = 0.61 Δ im 10-4-3-Potential (Steele)
+constexpr double kGraphiteShift = 0.61;
+// WCA-Wand (ADR 0013): ζ*/σ = (2/5)^(1/6) (Minimum von 9-3) und −V_9-3(ζ*)/C = (2/3)√(5/2)
+constexpr double kWcaCut = 0.858374218932557;
+constexpr double kWcaShift = 1.0540925533894598;
 
 /// Wandenergie und F_z = −dV/dζ für ζ > 0 (ADR 0007), p = (C, σ, ζ_c, B), a = 0.61 Δ.
 template <WallForm Form>
 __device__ __forceinline__ void wall_energy_force(float4 p, float a, float zeta, float& e,
                                                   float& f) {
   const float s = p.y / zeta;
-  if constexpr (Form == WallForm::kWall93) {
+  if constexpr (Form == WallForm::kWall93 || Form == WallForm::kWall93Wca) {
     // V = C[(2/15)s^9 − s^3], F = C[(6/5)s^9 − 3s^3]/ζ
     const float s3 = s * s * s;
     const float s9 = s3 * s3 * s3;
     e = p.x * ((2.0f / 15.0f) * s9 - s3);
     f = p.x * (1.2f * s9 - 3.0f * s3) / zeta;
+    if constexpr (Form == WallForm::kWall93Wca) {
+      // WCA: nur für ζ < ζ* = kWcaCut·σ (s > 1/kWcaCut), verschoben um C·kWcaShift; sonst 0.
+      if (s > static_cast<float>(1.0 / kWcaCut)) {
+        e += p.x * static_cast<float>(kWcaShift);
+      } else {
+        e = 0.0f;
+        f = 0.0f;
+      }
+    }
   } else {
     // V = C[(2/5)s^10 − s^4], F = 4C[s^10 − s^4]/ζ
     const float s2 = s * s;
@@ -124,7 +137,8 @@ __global__ void k_planar_surface(DeviceState s, const float4* type_params, int n
 /// F_z(ζ) der Wandform in FP64 (wie wall_energy_force, PHYSICS_MODEL.md §4.1).
 double wall_force(WallForm form, double c, double sigma, double delta, double zeta) {
   const double s = sigma / zeta;
-  if (form == WallForm::kWall93) {
+  if (form == WallForm::kWall93 || form == WallForm::kWall93Wca) {
+    if (form == WallForm::kWall93Wca && zeta >= kWcaCut * sigma) return 0.0;
     const double s3 = s * s * s;
     return c * (1.2 * s3 * s3 * s3 - 3.0 * s3) / zeta;
   }
@@ -144,7 +158,7 @@ float clamp_distance(WallForm form, double c, double sigma, double delta, double
   double lo = 0.5 * sigma, hi = 1.5 * sigma;
   for (int it = 0; it < 200; ++it) {
     const double mid = 0.5 * (lo + hi);
-    (wall_force(form, c, sigma, delta, mid) > 0.0 ? lo : hi) = mid;
+    (wall_force(form, c, sigma, delta, mid) > 0.0 ? lo : hi) = mid;  // WCA: F = 0 für ζ >= ζ*
   }
   const double z_zero = hi;
   lo = clamp_factor * sigma;
@@ -162,7 +176,7 @@ float clamp_distance(WallForm form, double c, double sigma, double delta, double
 
 PlanarSurfaceForce::PlanarSurfaceForce(PlanarSurfaceParams params) : params_(std::move(params)) {
   const int form = static_cast<int>(params_.form);
-  if (form < 0 || form > 2) throw std::invalid_argument("PlanarSurfaceForce: unbekannte Wandform");
+  if (form < 0 || form > 3) throw std::invalid_argument("PlanarSurfaceForce: unbekannte Wandform");
   if (params_.n_lj_types < 1) throw std::invalid_argument("PlanarSurfaceForce: n_lj_types >= 1");
   const std::size_t n = params_.prefactor_kj_mol.size();
   if (params_.sigma_nm.size() != n || n % params_.n_lj_types != 0)
@@ -245,6 +259,9 @@ void PlanarSurfaceForce::compute(DeviceState& s, cudaStream_t stream) {
       break;
     case WallForm::kWall1043:
       launch(k_planar_surface<WallForm::kWall1043>);
+      break;
+    case WallForm::kWall93Wca:
+      launch(k_planar_surface<WallForm::kWall93Wca>);
       break;
   }
 }

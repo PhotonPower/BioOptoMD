@@ -5,6 +5,10 @@ Vorfaktor C [kJ/mol] und σ [nm]; s = σ/ζ. Wandformen (ADR 0007, C enthält ρ
 
     9-3     V = C [ (2/15) s^9 − s^3 ]                      C = (2π/3) ρ ε σ³
             F = C [ (6/5) s^9 − 3 s^3 ] / ζ
+    9-3-wca V = C [ (2/15) s^9 − s^3 + (2/3)√(5/2) ]  für ζ < ζ* = (2/5)^(1/6) σ, sonst V = 0
+            F = C [ (6/5) s^9 − 3 s^3 ] / ζ            für ζ < ζ*, sonst F = 0
+            (rein repulsive Wand, WCA-artig: 9-3 am Minimum abgeschnitten und verschoben; V, F stetig;
+            MCH-Backfill, OQ-07 Punkt 4, ADR 0013)
     10-4    V = C [ (2/5) s^10 − s^4 ]                      C = 2π ρ_s ε σ²
             F = 4 C [ s^10 − s^4 ] / ζ
     10-4-3  V = C [ (2/5) s^10 − s^4 ] − B/(ζ + a)^3        C = 2π ρ ε σ² Δ
@@ -29,16 +33,23 @@ import numpy as np
 from scipy.optimize import brentq
 
 WALL_FORMS = ("9-3", "10-4", "10-4-3")
+WCA_FORM = "9-3-wca"  # repulsive Wand (ADR 0013); eigene Tests, nicht in WALL_FORMS
 GRAPHITE_SHIFT = 0.61  # a = 0.61 Δ (Steele)
+WCA_CUT = 0.4 ** (1.0 / 6.0)  # ζ*/σ: Minimum von 9-3
+WCA_SHIFT = 2.0 / 3.0 * np.sqrt(2.5)  # −V_9-3(ζ*)/C
 
 
 def wall_energy_force(zeta, form, c, sigma, delta=0.335):
     """Energie [kJ/mol] und F_z [kJ/mol/nm] der Wandform `form` im Abstand ζ > 0 [nm]."""
     zeta = np.asarray(zeta, np.float64)
     s = sigma / zeta
-    if form == "9-3":
+    if form in ("9-3", WCA_FORM):
         s3 = s**3
-        return c * (2.0 / 15.0 * s3**3 - s3), c * (1.2 * s3**3 - 3.0 * s3) / zeta
+        e, f = c * (2.0 / 15.0 * s3**3 - s3), c * (1.2 * s3**3 - 3.0 * s3) / zeta
+        if form == WCA_FORM:
+            inside = zeta < WCA_CUT * sigma
+            e, f = np.where(inside, e + c * WCA_SHIFT, 0.0), np.where(inside, f, 0.0)
+        return e, f
     if form not in ("10-4", "10-4-3"):
         raise ValueError(f"unbekannte Wandform {form!r}")
     s4 = s**4
@@ -55,6 +66,8 @@ def wall_energy_force(zeta, form, c, sigma, delta=0.335):
 
 def wall_minimum(form, c, sigma, delta=0.335):
     """Lage z* [nm] und Tiefe V(z*) [kJ/mol]: analytisch für 9-3 und 10-4, numerisch für 10-4-3."""
+    if form == WCA_FORM:
+        return WCA_CUT * sigma, 0.0
     if form == "9-3":
         z = 0.4 ** (1.0 / 6.0) * sigma
     elif form == "10-4":
@@ -76,7 +89,7 @@ def clamp_distance(form, c, sigma, delta=0.335, clamp_factor=0.1, max_force=1.0e
 
     lo = clamp_factor * sigma
     sign = np.sign(c)  # repulsiver Ast: F hat das Vorzeichen von C
-    z_zero = brentq(force, 0.5 * sigma, 1.5 * sigma)
+    z_zero = WCA_CUT * sigma if form == WCA_FORM else brentq(force, 0.5 * sigma, 1.5 * sigma)
     if lo >= z_zero or abs(force(lo)) <= max_force:
         return lo
     return brentq(lambda z: sign * force(z) - max_force, lo, z_zero, xtol=1e-15)

@@ -46,6 +46,23 @@
 - Offen: Lauf der vollen Datenpipeline (Protein/RNA-MSA) nach Abschluss des Datenbank-Downloads (`~/alphafold3/fetch_databases.log`);
   Brücke AF3-CIF → OpenMM/AMBER (OL21) → `builder.from_openmm`.
 
+## Aptamer auf Gold mit Thiol-Stellvertreter und MCH-Wand (2026-12-08, Branch folgt, nicht committet)
+- Entscheidungen des Projektinhabers: Gold; HS-C6 am 5'-Ende als Stellvertreter (O5'-z-Restraint, OQ-07); L = 10 nm
+  (Γ ≈ 1·10¹² cm⁻²); MCH-Backfill als weiche, rein repulsive Wand.
+- Neu: Wandform `9-3-wca` (ADR 0013, Proposed): Kernel, Bindings, `surface_ref`, Material `mch` (ASSUMPTION(OQ-07)),
+  `tests/python/test_wca_wall.py` (3), `test_wall_boltzmann` für alle 4 Formen, `test_wall_mixing_rules` kennt die Form.
+  `pytest -m "not slow"` 121/121 (RTX 6000 Ada).
+- Beispiel `examples/aptamer_on_gold/aptamer_on_gold.py`: 8 AF3-Cluster-Vertreter von R10C5 als Startstrukturen, Gold-Wand (λ = 0.1,
+  ASSUMPTION(OQ-05)) + MCH-Wand bei 0.8 nm über z_top, GBn2, 298.15 K, 0.15 M, Box 10 nm, Δt = 4 fs; Zeitreihen Rg, Höhe, Ende-Ende,
+  Q (Anteil der Start-Basenpaare).
+- Funktionstest 50 ps: alle 8 Replicas stabil (Status 0), Q = 0.89–0.97 (18.7–20.3 von 21 Paaren), Rg 2.7–3.3 nm. Kurz, keine Produktion.
+- Gefunden: (1) Debye-Hückel (ε_r = 78 für alle Paare) löst die Basenpaare binnen 100 ps auf (Q ≈ 0.02) → GBn2 ist nötig (OQ-15).
+  (2) Die 9–11 nm lange Haarnadel überlappt bei waagerechter Lage mit ihrem periodischen Bild (Box 10 nm) und explodiert →
+  Ausrichtung per Hauptachse nach +z, Fehlermeldung, wenn die laterale Ausdehnung nicht in die Box passt.
+- Offene Schwäche: Damit kein Atom in der MCH-Wand startet, wird der Anker auf 2.37 nm angehoben (Modell: 1.2 nm); das tiefste Atom liegt
+  1.1–1.4 nm über z_top. Der Stellvertreter-Linker hält das Aptamer also etwa 1.2 nm zu hoch (Ankerhöhe wird im Lauf ausgegeben).
+- Fehler in `ctx.positions()`: liefert 4 Spalten (x, y, z, Ladung); immer `[..., :3]` verwenden.
+
 ## Phase 9.3 – GB-neck2: abgenommen 2026-11-05 (Branch `phase-9/gbn2`)
 - ADR 0012 (Accepted 2026-11-05): Modell wie OpenMM `implicit/gbn2.xml`, Parameter und interpolierte Neck-Tabellen
   aus der CustomGBForce (asymmetrisch, Ausrichtung geprüft), Neck-Stufe wie AMBER.
@@ -257,3 +274,4 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 | 2026-11-05 | Claude Opus 5.5 | Nachrüstung Phasen 2/4/6 (PR #9): Wandformen + Mischungsregeln, nichtlineares GC, κ-Cutoff + Bildsumme, Kugelschnitt-Verschmierung, optische Normierung; Review umgesetzt. Offen: zwei `reference`-Tests aus Phase 6 (s. o.). |
 | 2026-12-08 | Claude Sonnet 5.5 | AlphaFold 3 nativ unter `~/alphafold3/` installiert, Smoke-Test (DNA, nur Inferenz) auf RTX 6000 Ada grün. Datenbank-Download lief noch. |
 | 2026-12-08 | Claude Sonnet 5.5 | AF3-Auswertung R10C5 (Streuung, Vienna), Brücke `biooptomd.af3` + Tests, `_core` unter Linux gebaut, Kontrolllauf 117/117, 8-Replica-Funktionstest. Nicht committet. |
+| 2026-12-08 | Claude Sonnet 5.5 | Gold-Aptamer: Wandform `9-3-wca` (ADR 0013 Proposed), MCH-Material, Beispiel `aptamer_on_gold` (GBn2, 8 AF3-Starts), 50-ps-Funktionstest stabil, 121/121 schnelle Tests. Nicht committet. |
