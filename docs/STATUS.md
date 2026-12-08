@@ -25,6 +25,27 @@
 - Phase 5 (PR #5): HMR, SHAKE/RATTLE auf H-Bindungen, N_dof. Abgenommen 2026-11-03; Nacharbeit nach
   Review siehe unten.
 
+## AlphaFold 3 (außerhalb des Repos, installiert 2026-12-08)
+- Pfad `~/alphafold3/` (nativ, kein Docker): Quellcode `src/`, venv `venv/` (Python 3.12, `uv sync --frozen`, JAX 0.10.2),
+  HMMER 3.4 mit AF3-Patches `hmmer/`, Gewichte `models/af3.bin.zst`, Datenbanken `databases/` (~630 GB entpackt),
+  JAX-Cache `jax-cache/`. Start: `~/alphafold3/run_af3.sh <input.json|dir> <out_dir> [Flags]`.
+- Smoke-Test (nur Inferenz, DNA 15 nt `GGTTGGTGGTTGGTT`, `--run_data_pipeline=false`) auf der RTX 6000 Ada (CC 8.9) erfolgreich;
+  erster Lauf 243 s inkl. JIT-Kompilierung. Ergebnis zeigt pTM 0.01 – für kurze ssDNA/G-Quadruplex erwartet schlecht,
+  Struktur nur als Startgeometrie verwenden und per MD relaxieren.
+- Gewichte nur nichtkommerziell, nicht weitergeben (WEIGHTS_TERMS_OF_USE.md). Nichts davon ins Repo committen.
+- Aptamer R10C5 (Saad et al., Sci. Rep. 2020, 69 nt ssDNA, KD 116 nM; R10C1 vorbereitet, nicht gerechnet): 5 Seeds × 5 Samples,
+  bestes Modell Ranking 0.25 / pLDDT 52.6 – niedrig. Die 25 Modelle haben fast identische Basenpaare (20–21), aber RMSD bis 13 Å
+  (8 Cluster bei 5 Å). ViennaRNA (DNA, 25 °C): MFE bei 0.15 M = zwei Haarnadeln (−8.45 kcal/mol), AF3-Konsens 3.7 kcal/mol darüber
+  (Boltzmann 1e-4) → mehrere Startstrukturen verwenden, Faltung nicht gesichert (OQ-15). Ergebnisse in `~/alphafold3/aptamers/`.
+- Brücke `python/biooptomd/af3.py` (`load_models`, `cluster_models`, `representatives`, `base_pairs`, `prepare_structure`) mit
+  `tests/python/test_af3.py` (3/3). `prepare_structure`: 5'-Phosphat weg, H ergänzen, Relaxation in GBn2 mit Schweratom-Restraint
+  (Vakuum bläht wegen −68 e um 25 Å auf), `builder.from_openmm`. Kraftfeld OL15 (OL21 nicht in OpenMM 8.4, ASSUMPTION(OQ-03)).
+  Funktionstest: 8 Cluster-Vertreter → 8 Replicas, 20 ps (4 fs, HMR, Constraints, DH 0.15 M, Box 14 nm) in 17 s, Status 0.
+- Kontrolllauf auf der RTX 6000 Ada (Linux, CUDA 12.6, erster Build des echten `_core`): `pytest -m "not slow"` 117/117 grün;
+  `slow`-Tests (10), memcheck/racecheck und Nsight Compute stehen noch aus.
+- Offen: Lauf der vollen Datenpipeline (Protein/RNA-MSA) nach Abschluss des Datenbank-Downloads (`~/alphafold3/fetch_databases.log`);
+  Brücke AF3-CIF → OpenMM/AMBER (OL21) → `builder.from_openmm`.
+
 ## Phase 9.3 – GB-neck2: abgenommen 2026-11-05 (Branch `phase-9/gbn2`)
 - ADR 0012 (Accepted 2026-11-05): Modell wie OpenMM `implicit/gbn2.xml`, Parameter und interpolierte Neck-Tabellen
   aus der CustomGBForce (asymmetrisch, Ausrichtung geprüft), Neck-Stufe wie AMBER.
@@ -188,8 +209,8 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 - Nsight Compute nachholen, sobald GPU-Counter freigeschaltet sind (Befehl in `benchmarks/README.md`).
 - ADR 0008 und ADR 0009 auf `Accepted` setzen; OQ-12 bestätigen. OQ-03 ist entschieden (OL21, AMBER-DYES);
   das Phase-4-Testsystem nutzt noch OL15 ohne Fluorophor.
-- Build auf der RTX 6000 Ada (laut PR #8: conda-forge-Workaround ohne Anaconda-ToS, CUDA 12.6, Python 3.12)
-  ist mit dem leeren Modul belegt; Kontrolllauf der Phasen-Tests dort steht aus.
+- Build auf der RTX 6000 Ada (conda-forge, CUDA 12.6, Python 3.12): Kontrolllauf `pytest -m "not slow"` 117/117 grün (2026-12-08);
+  `slow`-Tests und Sanitizer dort stehen aus.
 - Tiled All-Pairs überspringt Tile-Paare außerhalb r_c (Phase 8), Aufwand aber weiter O(N²) Tile-Paare;
   Zellliste später (Phase 9+).
 - nanobind-„leaked instances“ nur unter compute-sanitizer mit mehreren Tests pro Prozess (siehe frühere Notiz).
@@ -234,3 +255,5 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 | 2026-11-05 | Claude Opus 5.5 | Phase 8: Benchmark vs. OpenMM (32×2k Faktor 3.5), Tile-Vorauswahl, M-SHAKE/RATTLE; Review umgesetzt, 94/94 Tests grün. |
 | 2026-11-05 | Claude Opus 5.5 | Phase 7 implementiert (PR #10): Builder, Checkpoints, DCD/HDF5, Analyse, Beispiel + End-to-End-Test; Review umgesetzt. |
 | 2026-11-05 | Claude Opus 5.5 | Nachrüstung Phasen 2/4/6 (PR #9): Wandformen + Mischungsregeln, nichtlineares GC, κ-Cutoff + Bildsumme, Kugelschnitt-Verschmierung, optische Normierung; Review umgesetzt. Offen: zwei `reference`-Tests aus Phase 6 (s. o.). |
+| 2026-12-08 | Claude Sonnet 5.5 | AlphaFold 3 nativ unter `~/alphafold3/` installiert, Smoke-Test (DNA, nur Inferenz) auf RTX 6000 Ada grün. Datenbank-Download lief noch. |
+| 2026-12-08 | Claude Sonnet 5.5 | AF3-Auswertung R10C5 (Streuung, Vienna), Brücke `biooptomd.af3` + Tests, `_core` unter Linux gebaut, Kontrolllauf 117/117, 8-Replica-Funktionstest. Nicht committet. |
