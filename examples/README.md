@@ -35,6 +35,13 @@ python examples/aptamer_on_gold/aptamer_on_gold_remd.py --cycles 4000 --out run_
 
 Ausgabe: `remd.npz` (Zeitreihen je Zustand, Akzeptanz), DCD je Slot.
 
+Start aus einer ViennaRNA-Faltung (Paare per Distanz-Restraints in GBn2 erzwungen, ≈ 2 min GPU; Paare werden nicht garantiert vollständig gebildet):
+
+```bash
+python examples/aptamer_on_gold/build_vienna_start.py --out vienna_start/cluster0_vienna.pdb
+python examples/aptamer_on_gold/aptamer_on_gold_remd.py --starts-dir vienna_start --out run_gold_remd_vienna
+```
+
 Ausgabe: DCD je Replica, `timeseries.npz` (Rg, Höhe, Ende-Ende, Q, Paare je 10 ps), `n_of_z.csv`, `checkpoint.npz`.
 Platzhalter (im Skriptkopf): λ_Gold = 0.1 (OQ-05), Linker-/MCH-Höhe (OQ-07), OL15 statt OL21 (OQ-03), Optik (OQ-01/02).
 
