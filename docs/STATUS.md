@@ -65,7 +65,12 @@
   Akzeptanz 0.41–0.44 je Nachbarpaar; jede Replica durchläuft die ganze Leiter (4–11 Wechsel der Enden), wenige Rundreisen.
   Ergebnis: Q_AF3 0.82–0.86 bei allen T (kein Schmelzen bis 370 K), Q_Vienna 0.32–0.35 (max. 0.38 je Zustand) → Vienna-Haarnadeln
   erscheinen nicht; 4 ns reichen nicht für Faltungsbarrieren, Becken des AF3-Starts. Unterstes Atom 1.2 nm über z_top (wie Soll),
-  Anker im Mittel 1.7 nm (sinkt noch: 1.75 → 1.61), also nicht im Gleichgewicht. Offen: Start aus Vienna-Struktur, längere Läufe.
+  Anker im Mittel 1.7 nm (0.49 nm über dem tiefsten Atom, Streuung 0.2 nm): Gleichgewicht zwischen weichem Tether und MCH-Wand, kein Fehler.
+- REMD aus Vienna-Start (4 ns, gleiche Einstellungen, Ausgabe `~/alphafold3/aptamers/runs/gold_remd_vienna/`): Start per Distanz-Restraints
+  auf die H-Brücken der 13 Vienna-MFE-Paare in GBn2 (OpenMM, Skript nur im Scratchpad, nicht im Repo) erzeugt; nur 5 von 13 Paaren
+  erfüllen die strenge Paarerkennung. Akzeptanz 0.37–0.42. Q_Vienna 0.38 → 0.36 (Max 0.54 kurzzeitig), Q_AF3 0.24, Paare ≈ 6.5, Rg ≈ 2.45 nm,
+  kein Aufschmelzen bis 370 K. Beide Starts bleiben in ihrem Becken: 4 ns reichen nicht für Faltungsübergänge, daher weder Stabilitäts- noch
+  Faltungsaussage. Nächster Schritt dafür: ≥ 100 ns, Metadynamik oder besserer Vienna-Start.
 - Fehler in `ctx.positions()`: liefert 4 Spalten (x, y, z, Ladung); immer `[..., :3]` verwenden.
 
 ## Phase 9.3 – GB-neck2: abgenommen 2026-11-05 (Branch `phase-9/gbn2`)
@@ -280,4 +285,4 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 | 2026-12-08 | Claude Sonnet 5.5 | AlphaFold 3 nativ unter `~/alphafold3/` installiert, Smoke-Test (DNA, nur Inferenz) auf RTX 6000 Ada grün. Datenbank-Download lief noch. |
 | 2026-12-08 | Claude Sonnet 5.5 | AF3-Auswertung R10C5 (Streuung, Vienna), Brücke `biooptomd.af3` + Tests, `_core` unter Linux gebaut, Kontrolllauf 117/117, 8-Replica-Funktionstest. Nicht committet. |
 | 2026-12-08 | Claude Sonnet 5.5 | Gold-Aptamer: Wandform `9-3-wca` (ADR 0013 Proposed), MCH-Material, Beispiel `aptamer_on_gold` (GBn2, 8 AF3-Starts), 50-ps-Funktionstest stabil, 121/121 schnelle Tests. Nicht committet. |
-| 2026-12-09 | Claude Sonnet 5.5 | Linker-Rampe (`set_restraints`), REMD-Skript, 4-ns-REMD (12 Replicas) ausgewertet, 123/123 schnelle Tests. |
+| 2026-12-09 | Claude Sonnet 5.5 | Linker-Rampe (`set_restraints`), REMD-Skript, 4-ns-REMD (12 Replicas) aus AF3- und Vienna-Start ausgewertet, 123/123 schnelle Tests. |
