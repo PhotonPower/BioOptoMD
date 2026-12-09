@@ -25,6 +25,16 @@ Stellvertreter für HS-C6 (OQ-07), GBn2 (OQ-15), 298.15 K, 0.15 M, Box 10 nm (Γ
 python examples/aptamer_on_gold/aptamer_on_gold.py --steps 250000 --out run_gold   # 1 ns, ≈ 14 min (RTX 6000 Ada)
 ```
 
+Der Anker wird in `--ramp-ps` (Standard 200 ps) von 2.37 auf 1.2 nm abgesenkt, danach hält ein weicher Tether (`--k-anchor`).
+
+Replica Exchange über eine Temperaturleiter (12 Slots, 298.15–370 K, 4 ns ≈ 75 min):
+
+```bash
+python examples/aptamer_on_gold/aptamer_on_gold_remd.py --cycles 4000 --out run_gold_remd
+```
+
+Ausgabe: `remd.npz` (Zeitreihen je Zustand, Akzeptanz), DCD je Slot.
+
 Ausgabe: DCD je Replica, `timeseries.npz` (Rg, Höhe, Ende-Ende, Q, Paare je 10 ps), `n_of_z.csv`, `checkpoint.npz`.
 Platzhalter (im Skriptkopf): λ_Gold = 0.1 (OQ-05), Linker-/MCH-Höhe (OQ-07), OL15 statt OL21 (OQ-03), Optik (OQ-01/02).
 

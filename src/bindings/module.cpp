@@ -641,7 +641,15 @@ NB_MODULE(_core, m) {
             return vector_to_numpy(u, {u.size()});
           },
           "float64 (n_replicas,): u = e.(R_G - R0) - v t [nm] aus dem letzten compute.")
-      .def("reset_work", &bomd::HarmonicRestraintPullingForce::reset_work);
+      .def("reset_work", &bomd::HarmonicRestraintPullingForce::reset_work)
+      .def(
+          "set_restraints",
+          [](bomd::HarmonicRestraintPullingForce& f, HostInput<float> reference,
+             HostInput<float> k) { f.set_restraints(to_vector(reference), to_vector(k)); },
+          "reference"_a, "k"_a,
+          "Referenzen [nm] (m, 3) und k [kJ/mol/nm^2] (m,) der Positions-Restraints neu setzen\n"
+          "(gleiche Anzahl m; nur Positions-Restraints; zwischen zwei step()-Aufrufen; nicht im\n"
+          "Checkpoint).");
   cls.def(
       "add_position_restraints",
       [](SimulationContext& c, HostInput<int32_t> replica, HostInput<int32_t> atom,

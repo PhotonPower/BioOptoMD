@@ -6,8 +6,10 @@ des 5'-O5') → Langevin-Dynamik (4 fs, HMR, H-Constraints) → Zeitreihen (Rg, 
 erhaltener Basenpaare Q) und DCD je Replica.
 
 Modellannahmen (klar markiert, siehe docs/OPEN_QUESTIONS.md):
-- ASSUMPTION(OQ-07): Linker HS-C6 nicht explizit. Der 5'-O5' wird per z-Restraint (k = 1e4 kJ/mol/nm²)
-  auf LINKER_HEIGHT über der obersten Au-Lage gehalten, ohne Wandwechselwirkung (Oberflächen-Typ 0).
+- ASSUMPTION(OQ-07): Linker HS-C6 nicht explizit. Der 5'-O5' hängt an einem weichen z-Tether
+  (k = 40 kJ/mol/nm², σ_z ≈ 0.25 nm) um LINKER_HEIGHT über der obersten Au-Lage, ohne Wandwechselwirkung
+  (Oberflächen-Typ 0). Zu Beginn startet das Aptamer über der MCH-Wand; ein Absenkvorgang
+  (``--ramp-ps``) fährt den Anker auf LINKER_HEIGHT, die Wand lässt das Aptamer dabei kippen.
   MCH-Wand bei MCH_HEIGHT über z_top. Beide Höhen sind unkalibriert.
 - ASSUMPTION(OQ-05): λ (Lösungsmittelskalierung der Goldwand) = LAMBDA_GOLD ohne Kalibrierung.
 - ASSUMPTION(OQ-03): Kraftfeld AMBER OL15 (OL21 nicht in OpenMM 8.4); kein Fluorophor.
@@ -37,7 +39,11 @@ LINKER_HEIGHT = 1.2  # nm über z_top: O5' des 5'-Thiol-Linkers (S ≈ 0.25 + C6
 MCH_HEIGHT = 0.8  # nm über z_top: Lage z0 der MCH-Wand (OQ-07: 0.8–1.0 nm)
 LAMBDA_GOLD = 0.1  # ASSUMPTION(OQ-05)
 LAMBDA_MCH = 1.0
-K_ANCHOR = 1.0e4  # kJ/mol/nm²
+# Thiol-Anker (OQ-07): weicher Tether statt starrer Fixierung. Ein flexibler HS-C6-Linker lässt die
+# Höhe des O5' um σ_z ≈ 0.25 nm schwanken ⇒ k = k_BT/σ_z² ≈ 40 kJ/mol/nm². ASSUMPTION(OQ-07).
+K_LINKER = 40.0  # kJ/mol/nm²
+K_RAMP = 1000.0  # kJ/mol/nm²: steifer Anker beim Absenken (Startlage → Linkerhöhe)
+RAMP_STEP = 250  # Schritte je Absenk-Schritt = 1 ps
 DT_PS = 0.004  # mit HMR + H-Constraints
 FRICTION = 1.0  # 1/ps
 CHUNK = 2500  # Schritte je Beobachtungsintervall = 10 ps
@@ -109,7 +115,8 @@ def build(args):
     pos = np.stack([p + [args.box / 2, args.box / 2, z_top + anchor_h] for p in rotated])
     spec.positions = pos[0]
 
-    temps = np.full(args.replicas, args.temperature)
+    temps = getattr(args, "temps", None)
+    temps = np.full(args.replicas, args.temperature) if temps is None else np.asarray(temps)
     types, alpha, volume, names_t = builder.optical_tables(spec, anchor_atoms=[anchor])
     ctx, info = builder.build_context(
         spec, args.replicas, (args.box, args.box), temps, args.ionic_strength,
@@ -122,15 +129,38 @@ def build(args):
     ctx.add_planar_surface(
         mch["prefactor"], mch["sigma"], form=mch["form"], delta=mch["delta"], z0=z_mch
     )
-    builder.add_anchors(ctx, [anchor], height_nm=anchor_h, z_top_nm=z_top, k_z=K_ANCHOR)
+    anchor_plugin = builder.add_anchors(
+        ctx, [anchor], height_nm=anchor_h, z_top_nm=z_top, k_z=K_RAMP
+    )[0]
     ctx.set_integrator(DT_PS, FRICTION, args.seed)
     nz = ctx.add_refractive_index_profiler(0.05, 200, alpha, volume, z_min=0.0, stride=CHUNK)
     energy = ctx.add_energy_tracker(CHUNK, 4096)
     meta = {
         "top": top, "spec": spec, "anchor": anchor, "end": end, "z_top": z_top, "z_mch": z_mch,
-        "anchor_h": anchor_h, "box": args.box,
+        "anchor_h": anchor_h, "box": args.box, "anchor_plugin": anchor_plugin,
+        "linker_height": args.linker_height,
     }  # fmt: skip
     return ctx, meta, {"nz": nz, "energy": energy}
+
+
+def lower_anchor(ctx, meta, k_final: float, ramp_ps: float) -> None:
+    """Fährt die Ankerhöhe in ``ramp_ps`` linear von der Startlage auf LINKER_HEIGHT und die
+    Federkonstante von K_RAMP auf ``k_final`` (``HarmonicRestraintPullingForce.set_restraints``).
+    Die MCH-Wand hält das Aptamer dabei über der Schicht; es kippt, bis der Tether entspannt ist."""
+    n_rep = ctx.n_replicas
+    h0, h1, z_top = meta["anchor_h"], meta["linker_height"], meta["z_top"]
+    n_steps = round(ramp_ps / (RAMP_STEP * DT_PS))
+    ref = np.zeros((n_rep, 3), np.float32)  # nur z wirkt (dims = z)
+    for i in range(1, n_steps + 1):
+        frac = i / n_steps
+        ref[:, 2] = z_top + h0 + (h1 - h0) * frac
+        meta["anchor_plugin"].set_restraints(
+            ref, np.full(n_rep, K_RAMP + (k_final - K_RAMP) * frac, np.float32)
+        )
+        ctx.step(RAMP_STEP)
+    if n_steps == 0:
+        ref[:, 2] = z_top + h1
+        meta["anchor_plugin"].set_restraints(ref, np.full(n_rep, k_final, np.float32))
 
 
 def frame_metrics(frame: np.ndarray, meta, pairs0: list[set]) -> np.ndarray:
@@ -151,11 +181,8 @@ def frame_metrics(frame: np.ndarray, meta, pairs0: list[set]) -> np.ndarray:
     return out
 
 
-def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--steps", type=int, default=250_000, help="Zeitschritte (4 fs)")
-    p.add_argument("--replicas", type=int, default=8, help="Replicas (je eine AF3-Startstruktur)")
-    p.add_argument("--out", type=Path, default=Path("aptamer_on_gold_out"))
+def add_common_arguments(p: argparse.ArgumentParser) -> None:
+    """Gemeinsame Kommandozeilenargumente (auch vom REMD-Skript genutzt)."""
     p.add_argument(
         "--starts-dir", type=Path, default=Path.home() / "alphafold3/aptamers/R10C5_starts"
     )
@@ -170,6 +197,16 @@ def main(argv=None):
     p.add_argument("--linker-height", type=float, default=LINKER_HEIGHT)
     p.add_argument("--mch-height", type=float, default=MCH_HEIGHT)
     p.add_argument("--seed", type=int, default=2026)
+    p.add_argument("--k-anchor", type=float, default=K_LINKER, help="Tether k [kJ/mol/nm²]")
+    p.add_argument("--ramp-ps", type=float, default=200.0, help="Absenken des Ankers [ps]")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--steps", type=int, default=250_000, help="Zeitschritte (4 fs)")
+    p.add_argument("--replicas", type=int, default=8, help="Replicas (je eine AF3-Startstruktur)")
+    p.add_argument("--out", type=Path, default=Path("aptamer_on_gold_out"))
+    add_common_arguments(p)
     args = p.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -177,6 +214,7 @@ def main(argv=None):
     n = meta["spec"].n_atoms
     pairs0 = [af3.base_pairs(af3.Af3Model("s", x, meta["top"], 0, 0, np.zeros(n)))
               for x in ctx.positions()[:, :n, :3].astype(float)]  # fmt: skip
+    lower_anchor(ctx, meta, args.k_anchor, args.ramp_ps)
     series = []
     with bio.DCDWriter(ctx, str(args.out / "replica_{replica:02d}.dcd"), interval=CHUNK) as dcd:
         for _ in range(max(1, args.steps // CHUNK)):
@@ -192,7 +230,8 @@ def main(argv=None):
 
     analysis.export_refractive_index(args.out / "n_of_z.csv", nz["z"], nz["n"])
     half = ts[:, ts.shape[1] // 2 :]
-    print(f"Anker {meta['anchor_h']:.2f} nm über z_top, MCH-Wand bei {meta['z_mch']:.2f} nm")
+    print(f"Anker: Start {meta['anchor_h']:.2f} nm → {meta['linker_height']:.2f} nm über z_top "
+          f"(k {args.k_anchor:g}), MCH-Wand bei {meta['z_mch']:.2f} nm")  # fmt: skip
     for r in range(ts.shape[0]):
         m = half[r].mean(axis=0)
         print(f"Replica {r}: Rg {m[0]:.2f} nm  z_com {m[1]:.2f} nm  z_min {m[2]:.2f} nm  "

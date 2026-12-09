@@ -46,7 +46,7 @@
 - Offen: Lauf der vollen Datenpipeline (Protein/RNA-MSA) nach Abschluss des Datenbank-Downloads (`~/alphafold3/fetch_databases.log`);
   Brücke AF3-CIF → OpenMM/AMBER (OL21) → `builder.from_openmm`.
 
-## Aptamer auf Gold mit Thiol-Stellvertreter und MCH-Wand (2026-12-08, Branch folgt, nicht committet)
+## Aptamer auf Gold mit Thiol-Stellvertreter und MCH-Wand (2026-12-08, Branch `phase-9/aptamer-gold`, PR #25)
 - Entscheidungen des Projektinhabers: Gold; HS-C6 am 5'-Ende als Stellvertreter (O5'-z-Restraint, OQ-07); L = 10 nm
   (Γ ≈ 1·10¹² cm⁻²); MCH-Backfill als weiche, rein repulsive Wand.
 - Neu: Wandform `9-3-wca` (ADR 0013, Proposed): Kernel, Bindings, `surface_ref`, Material `mch` (ASSUMPTION(OQ-07)),
@@ -59,8 +59,13 @@
 - Gefunden: (1) Debye-Hückel (ε_r = 78 für alle Paare) löst die Basenpaare binnen 100 ps auf (Q ≈ 0.02) → GBn2 ist nötig (OQ-15).
   (2) Die 9–11 nm lange Haarnadel überlappt bei waagerechter Lage mit ihrem periodischen Bild (Box 10 nm) und explodiert →
   Ausrichtung per Hauptachse nach +z, Fehlermeldung, wenn die laterale Ausdehnung nicht in die Box passt.
-- Offene Schwäche: Damit kein Atom in der MCH-Wand startet, wird der Anker auf 2.37 nm angehoben (Modell: 1.2 nm); das tiefste Atom liegt
-  1.1–1.4 nm über z_top. Der Stellvertreter-Linker hält das Aptamer also etwa 1.2 nm zu hoch (Ankerhöhe wird im Lauf ausgegeben).
+- Linker-Rampe (2026-12-09): Der Anker startet bei 2.37 nm und wird in 200 ps per `set_restraints` (neu: Positions-Restraints zur Laufzeit
+  ändern, `tests/python/test_restraint_update.py`) auf 1.2 nm abgesenkt, danach weicher Tether k = 40 kJ/mol/nm². `pytest -m "not slow"` 123/123.
+- REMD `examples/aptamer_on_gold/aptamer_on_gold_remd.py`: 12 Replicas 298.15–370 K (geometrisch), 4 ns je Replica, GBn2, Gold + MCH.
+  Akzeptanz 0.41–0.44 je Nachbarpaar; jede Replica durchläuft die ganze Leiter (4–11 Wechsel der Enden), wenige Rundreisen.
+  Ergebnis: Q_AF3 0.82–0.86 bei allen T (kein Schmelzen bis 370 K), Q_Vienna 0.32–0.35 (max. 0.38 je Zustand) → Vienna-Haarnadeln
+  erscheinen nicht; 4 ns reichen nicht für Faltungsbarrieren, Becken des AF3-Starts. Unterstes Atom 1.2 nm über z_top (wie Soll),
+  Anker im Mittel 1.7 nm (sinkt noch: 1.75 → 1.61), also nicht im Gleichgewicht. Offen: Start aus Vienna-Struktur, längere Läufe.
 - Fehler in `ctx.positions()`: liefert 4 Spalten (x, y, z, Ladung); immer `[..., :3]` verwenden.
 
 ## Phase 9.3 – GB-neck2: abgenommen 2026-11-05 (Branch `phase-9/gbn2`)
@@ -275,3 +280,4 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 | 2026-12-08 | Claude Sonnet 5.5 | AlphaFold 3 nativ unter `~/alphafold3/` installiert, Smoke-Test (DNA, nur Inferenz) auf RTX 6000 Ada grün. Datenbank-Download lief noch. |
 | 2026-12-08 | Claude Sonnet 5.5 | AF3-Auswertung R10C5 (Streuung, Vienna), Brücke `biooptomd.af3` + Tests, `_core` unter Linux gebaut, Kontrolllauf 117/117, 8-Replica-Funktionstest. Nicht committet. |
 | 2026-12-08 | Claude Sonnet 5.5 | Gold-Aptamer: Wandform `9-3-wca` (ADR 0013 Proposed), MCH-Material, Beispiel `aptamer_on_gold` (GBn2, 8 AF3-Starts), 50-ps-Funktionstest stabil, 121/121 schnelle Tests. Nicht committet. |
+| 2026-12-09 | Claude Sonnet 5.5 | Linker-Rampe (`set_restraints`), REMD-Skript, 4-ns-REMD (12 Replicas) ausgewertet, 123/123 schnelle Tests. |
