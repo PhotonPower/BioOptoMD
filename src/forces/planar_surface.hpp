@@ -17,6 +17,9 @@ enum class WallForm : int {
   kWall93 = 0,    ///< Halbraum (Volumenmaterial, z. B. Gold)
   kWall104 = 1,   ///< eine Atomebene (Graphen-Monolage)
   kWall1043 = 2,  ///< Steele, Lagenstapel (Graphit)
+  /// Rein repulsive Wand (WCA-artig, ADR 0013): 9-3 für ζ < ζ* = (2/5)^(1/6) σ, um C·(2/3)√(5/2)
+  /// verschoben, darüber 0 (V und F stetig). MCH-Backfill (OQ-07 Punkt 4).
+  kWall93Wca = 3,
 };
 
 struct PlanarSurfaceParams {

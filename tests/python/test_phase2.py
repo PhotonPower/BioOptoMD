@@ -11,6 +11,7 @@ from restraint_ref import com_pulling, com_pulling_work_increment, position_rest
 from scipy import stats
 from surface_ref import (
     WALL_FORMS,
+    WCA_FORM,
     clamp_distance,
     gouy_chapman,
     surface_energy_force,
@@ -140,7 +141,7 @@ def test_restraint_boltzmann():
         assert p > 1e-3, f"Replica {r}: χ² p = {p:.2e}"
 
 
-@pytest.mark.parametrize("form", WALL_FORMS)
+@pytest.mark.parametrize("form", (*WALL_FORMS, WCA_FORM))
 def test_wall_boltzmann(form):
     """Atome zwischen Wand (alle Formen, ADR 0007) und harmonischem z-Restraint: P(z) vs.
     Boltzmann (χ²)."""
@@ -366,7 +367,7 @@ def test_wall_mixing_rules():
                 s_l, e_l = (float(v) for v in lj[l_type, l_type])
                 s_iw = 0.5 * (s_l + mat.sigma_nm)
                 e_iw = np.sqrt(e_l * mat.epsilon_kj_mol) * (lam[s_type] if s_type else 0.0)
-                if mat.form == "9-3":
+                if mat.form in ("9-3", "9-3-wca"):
                     c = 2 * np.pi / 3 * mat.density * e_iw * s_iw**3
                 elif mat.form == "10-4":
                     c = 2 * np.pi * mat.density * e_iw * s_iw**2
