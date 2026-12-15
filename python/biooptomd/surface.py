@@ -11,6 +11,7 @@ Wandformen (C enthält Dichte, ε_iw und σ_iw; Formeln in ADR 0007):
     9-3     C = (2π/3) ρ ε_iw σ_iw³        ρ   Atomdichte [nm⁻³]
     10-4    C = 2π ρ_s ε_iw σ_iw²          ρ_s Flächendichte [nm⁻²]
     10-4-3  C = 2π ρ ε_iw σ_iw² Δ          ρ   Atomdichte [nm⁻³], Δ Lagenabstand [nm]
+    9-3-wca C wie 9-3, Potential rein repulsiv (WCA-artig, ADR 0013), z. B. Material "mch"
 
 Einheiten: σ in nm, ε in kJ/mol, Dichten in nm⁻³ bzw. nm⁻², Potentiale in kJ/(mol·e).
 """
@@ -23,7 +24,7 @@ import numpy as np
 
 from . import units
 
-WALL_FORMS = ("9-3", "10-4", "10-4-3")
+WALL_FORMS = ("9-3", "10-4", "10-4-3", "9-3-wca")
 
 
 @dataclass(frozen=True)
@@ -31,7 +32,7 @@ class WallMaterial:
     """Parameter eines Wandmaterials.
 
     Attributes:
-        form: Wandform ('9-3', '10-4', '10-4-3').
+        form: Wandform ('9-3', '10-4', '10-4-3', '9-3-wca').
         sigma_nm: σ_w des Wandatoms [nm].
         epsilon_kj_mol: ε_w des Wandatoms [kJ/mol].
         density: ρ [nm⁻³] für '9-3' und '10-4-3', ρ_s [nm⁻²] für '10-4'.
@@ -73,6 +74,12 @@ MATERIALS: dict[str, WallMaterial] = {
         0.5 * _AU_D111,
         "Heinz et al., J. Phys. Chem. C 112, 17281 (2008)",
     ),
+    # ASSUMPTION(OQ-07): MCH-Backfill als weiche, rein repulsive Wand (ADR 0013). CH2-Ersatzatom
+    # (TraPPE-UA: σ = 0.395 nm, ε/k_B = 46 K), ρ ≈ 4.6 Ketten/nm² · 6 C / 0.75 nm ≈ 37 nm⁻³.
+    # Nicht kalibriert; Lage der Wand (z0) wählt der Aufrufer relativ zu z_top des Goldes.
+    "mch": WallMaterial(
+        "9-3-wca", 0.395, 46.0 * units.KB, 37.0, 0.1, 0.0, "ASSUMPTION(OQ-07), TraPPE-UA"
+    ),
 }
 
 
@@ -80,7 +87,7 @@ def wall_prefactor(form: str, epsilon_iw, sigma_iw, density: float, delta_nm: fl
     """Vorfaktor C [kJ/mol] der Wandform aus ε_iw [kJ/mol], σ_iw [nm] und der Dichte (s. o.)."""
     eps = np.asarray(epsilon_iw, np.float64)
     sig = np.asarray(sigma_iw, np.float64)
-    if form == "9-3":
+    if form in ("9-3", "9-3-wca"):
         return 2.0 * np.pi / 3.0 * density * eps * sig**3
     if form == "10-4":
         return 2.0 * np.pi * density * eps * sig**2

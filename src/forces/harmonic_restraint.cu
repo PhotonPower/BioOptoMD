@@ -116,6 +116,24 @@ HarmonicRestraintPullingForce::HarmonicRestraintPullingForce(PositionRestraintPa
 HarmonicRestraintPullingForce::HarmonicRestraintPullingForce(ComPullingParams pulling)
     : pulling_(true), pull_(std::move(pulling)) {}
 
+void HarmonicRestraintPullingForce::set_restraints(const std::vector<float>& reference_nm,
+                                                   const std::vector<float>& k) {
+  require(!pulling_, "set_restraints: nur für Positions-Restraints");
+  require(ctx_ != nullptr, "set_restraints: Plugin ist noch nicht an einen Kontext gebunden");
+  const std::size_t m = restraints_.atom.size();
+  require(k.size() == m && reference_nm.size() == 3 * m,
+          "set_restraints: reference (m,3) und k (m,) müssen zur Anzahl der Restraints passen");
+  for (float v : k) require(std::isfinite(v) && v >= 0.0f, "set_restraints: k endlich und >= 0");
+  for (float x : reference_nm) require(std::isfinite(x), "set_restraints: Referenz nicht endlich");
+  std::vector<float4> ref(m);
+  for (std::size_t i = 0; i < m; ++i)
+    ref[i] = make_float4(reference_nm[3 * i], reference_nm[3 * i + 1], reference_nm[3 * i + 2], k[i]);
+  d_restraint_ref_.upload_async(ref.data(), ctx_->stream());
+  ctx_->synchronize();  // ref lebt bis hier
+  restraints_.reference_nm = reference_nm;
+  restraints_.k_kj_mol_nm2 = k;
+}
+
 void HarmonicRestraintPullingForce::initialize(SimulationContext& ctx) {
   ctx_ = &ctx;
   const int n_rep = ctx.n_replicas();

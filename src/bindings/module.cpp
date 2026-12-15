@@ -589,8 +589,10 @@ NB_MODULE(_core, m) {
           p.form = bomd::WallForm::kWall104;
         } else if (form == "10-4-3") {
           p.form = bomd::WallForm::kWall1043;
+        } else if (form == "9-3-wca") {
+          p.form = bomd::WallForm::kWall93Wca;
         } else {
-          throw nb::value_error("form: '9-3', '10-4' oder '10-4-3'");
+          throw nb::value_error("form: '9-3', '10-4', '10-4-3' oder '9-3-wca'");
         }
         if (gouy_chapman != "nonlinear" && gouy_chapman != "linear")
           throw nb::value_error("gouy_chapman: 'nonlinear' oder 'linear'");
@@ -613,7 +615,8 @@ NB_MODULE(_core, m) {
       "prefactor"_a, "sigma"_a, "form"_a = "9-3", "delta"_a = 0.335f, "z0"_a = 0.0f,
       "clamp_factor"_a = 0.1f, "phi0"_a = 0.0f, "kappa"_a = nb::none(), "max_force"_a = 1.0e6f,
       "gouy_chapman"_a = "nonlinear", nb::rv_policy::reference_internal,
-      "Wand bei z0 [nm] (ADR 0007): form '9-3' | '10-4' | '10-4-3', Vorfaktor C [kJ/mol] und\n"
+      "Wand bei z0 [nm] (ADR 0007/0013): form '9-3' | '10-4' | '10-4-3' | '9-3-wca'\n"
+      "(rein repulsiv, MCH-Backfill), Vorfaktor C [kJ/mol] und\n"
       "sigma [nm] je (Oberflächen-Typ types[..., 1], LJ-Typ types[..., 0]); 1D-Arrays\n"
       "(n_surface_types,) gelten für alle LJ-Typen. Tabellen baut biooptomd.surface.wall_table.\n"
       "delta [nm]: Lagenabstand (nur 10-4-3). Clamp bei zeta_c = max(clamp_factor*sigma,\n"
@@ -638,7 +641,15 @@ NB_MODULE(_core, m) {
             return vector_to_numpy(u, {u.size()});
           },
           "float64 (n_replicas,): u = e.(R_G - R0) - v t [nm] aus dem letzten compute.")
-      .def("reset_work", &bomd::HarmonicRestraintPullingForce::reset_work);
+      .def("reset_work", &bomd::HarmonicRestraintPullingForce::reset_work)
+      .def(
+          "set_restraints",
+          [](bomd::HarmonicRestraintPullingForce& f, HostInput<float> reference,
+             HostInput<float> k) { f.set_restraints(to_vector(reference), to_vector(k)); },
+          "reference"_a, "k"_a,
+          "Referenzen [nm] (m, 3) und k [kJ/mol/nm^2] (m,) der Positions-Restraints neu setzen\n"
+          "(gleiche Anzahl m; nur Positions-Restraints; zwischen zwei step()-Aufrufen; nicht im\n"
+          "Checkpoint).");
   cls.def(
       "add_position_restraints",
       [](SimulationContext& c, HostInput<int32_t> replica, HostInput<int32_t> atom,

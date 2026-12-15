@@ -49,6 +49,12 @@ class HarmonicRestraintPullingForce final : public ForcePlugin {
   /// (die akkumulierte Arbeit W selbst ist nicht Teil des Checkpoints).
   void on_state_restored() override { has_last_step_ = false; }
 
+  /// Setzt Referenzpositionen [nm] (m, 3) und Federkonstanten [kJ/mol/nm²] (m,) der Positions-
+  /// Restraints neu (gleiche Anzahl m wie beim Anlegen; nur Positions-Restraints, nach initialize).
+  /// Zwischen zwei Schritten aufrufen (synchronisiert, nicht für den Hot-Path). Nicht Teil des
+  /// Checkpoints: nach einem Restore neu setzen.
+  void set_restraints(const std::vector<float>& reference_nm, const std::vector<float>& k);
+
   bool is_pulling() const { return pulling_; }
   /// Akkumulierte Arbeit W [kJ/mol] pro Replica (nur Pulling; synchronisiert).
   std::vector<double> work() const;
