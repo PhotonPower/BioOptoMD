@@ -218,10 +218,10 @@ Dokumentation, Verzeichnisstruktur, Agenten-Anweisungen, Build-Entwürfe.
 
 ## Phase 10 – FAM-Aptamer auf Gold: Löschung und Konstruktdesign (Vorschlag, nicht bestätigt)
 
-Stand 2026-12-16, Vorschlag von Claude. **Nicht aktiv**, bis der Projektinhaber sie in `docs/STATUS.md`
-freigibt und ADR 0013–0015 auf `Accepted` setzt. Kontext und Anweisungen: `docs/ANWENDUNGSFALL_FAM_GOLD.md`.
+Stand 2026-12-16, Vorschlag von Claude. ADR 0013–0015 sind am 2026-12-16 vom Projektinhaber auf `Accepted` gesetzt. **Nicht aktiv**, bis der
+Projektinhaber die Phase in `docs/STATUS.md` freigibt und die Abnahmekriterien bestätigt. Kontext und Anweisungen: `docs/ANWENDUNGSFALL_FAM_GOLD.md`.
 Abhängigkeit: QM-Daten für FAM (elliDFT Plan `Parametrisierung-Farbstoffe.md` oder ein anderes QM-Programm, Format
-ADR 0015). Alle Abnahmekriterien sind Vorschläge und vom Projektinhaber zu bestätigen. Jede Teilphase endet
+ADR 0015). Alle Abnahmekriterien sind weiterhin Vorschläge und vom Projektinhaber zu bestätigen. Jede Teilphase endet
 einzeln mit grünen Tests (AGENTS §2.1).
 
 ### Empfohlene Reihenfolge innerhalb Phase 10 (Vorschlag Claude, 2026-12-16)

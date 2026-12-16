@@ -1,6 +1,6 @@
 # ADR 0015: Farbstoff-Aptamer-Konstrukte – Daten, Herkunft und Aufbau-Pipeline
 
-- **Status:** Proposed (Vorschlag Claude, 2026-12-16; Projektinhaber hat nicht entschieden)
+- **Status:** Accepted (Projektinhaber 2026-12-16; Vorschlag Claude)
 - **Datum:** 2026-12-16 (Revision 1 am selben Tag nach Vorgabe des Projektinhabers: Eigenimplementierung, Drittsoftware nur für Tests)
 - **Bezug:** OQ-03, OQ-18, OQ-01/02, ADR 0005 (Topologie pro Replica), ADR 0010/0012 (GB), `docs/ANWENDUNGSFALL_FAM_GOLD.md`
 

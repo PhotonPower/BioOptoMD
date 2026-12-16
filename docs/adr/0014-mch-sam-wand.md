@@ -1,6 +1,6 @@
 # ADR 0014: MCH-/SAM-Rückfüllschicht als weiche Zusatzwand
 
-- **Status:** Proposed (Vorschlag Claude, 2026-12-16; Projektinhaber hat nicht entschieden)
+- **Status:** Accepted (Projektinhaber 2026-12-16; Vorschlag Claude)
 - **Datum:** 2026-12-16
 - **Bezug:** OQ-07, OQ-20, ADR 0007 (z_top), ADR 0003 (x/y-Periodizität), PHYSICS_MODEL §4.1, ROADMAP Phase 7 Punkt 2
 

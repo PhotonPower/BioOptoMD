@@ -72,7 +72,8 @@ Ohne sie bleibt das Löschmodell qualitativ:
 ## 5. Anweisungen für Agenten (verbindlich zusätzlich zu `AGENTS.md`)
 
 1. **Reihenfolge:** Phase 10 beginnt erst, wenn der Projektinhaber sie in `docs/STATUS.md` freigibt und die
-   ADR 0013–0015 auf `Accepted` setzt. Bis dahin sind nur Interface-Stubs und Referenzdaten erlaubt.
+   Abnahmekriterien bestätigt. ADR 0013–0015 sind seit 2026-12-16 `Accepted`. Bis zur Freigabe sind nur
+   Interface-Stubs und Referenzdaten erlaubt.
 2. **Kein Raten bei Chemie:** Die Struktur von FAM-Linker und Thiolmodifikation kommt vom Lieferanten-Datenblatt.
    Ohne dieses Dokument keine Parametrisierung (Eintrag in `docs/OPEN_QUESTIONS.md`, OQ-18).
 3. **Parameter nicht wegkalibrieren:** d₀, n, δ_ref, λ, θ_MCH, ε_MCH sind Kalibrier- bzw. Scanparameter. Sie
@@ -98,7 +99,7 @@ Ohne sie bleibt das Löschmodell qualitativ:
 
 ## 6. Offene Entscheidungen des Projektinhabers (Auswahl)
 
-- Bestätigung von ADR 0013–0015 und der Teilphasen 10.1–10.6.
+- Bestätigung der Teilphasen 10.1–10.6 und der Abnahmekriterien (ADR 0013–0015 sind angenommen).
 - Lieferantenstruktur von FAM und Thiolmodifikation; pH- und Salzbedingungen des Sensors; Goldfilmspezifikation.
 - Ob die Abstandsreihe (§4) im Labor durchgeführt wird und wann.
 - Ob Variante 2 (SIA) in Phase 10 mitgeplant wird (aktuell nur Variante 1 im Umfang).

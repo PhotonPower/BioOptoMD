@@ -1,6 +1,6 @@
 # ADR 0013: Fluoreszenzlöschung durch Gold (Auswertemodell, kein Kraftfeldterm)
 
-- **Status:** Proposed (Vorschlag Claude, 2026-12-16; Projektinhaber hat nicht entschieden)
+- **Status:** Accepted (Projektinhaber 2026-12-16; Vorschlag Claude)
 - **Datum:** 2026-12-16
 - **Bezug:** `docs/ANWENDUNGSFALL_FAM_GOLD.md`, OQ-19, OQ-23, ADR 0007 (Lage von z = 0, z_top), PHYSICS_MODEL §6.1
 
