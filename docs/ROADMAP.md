@@ -224,13 +224,23 @@ Abhängigkeit: QM-Daten für FAM (elliDFT Plan `Parametrisierung-Farbstoffe.md` 
 ADR 0015). Alle Abnahmekriterien sind Vorschläge und vom Projektinhaber zu bestätigen. Jede Teilphase endet
 einzeln mit grünen Tests (AGENTS §2.1).
 
+### Empfohlene Reihenfolge innerhalb Phase 10 (Vorschlag Claude, 2026-12-16)
+
+Weil die FAM-Parameter erst aus elliDFT kommen (K1/K2 → P3 → P10 → K5, mehrere große Blöcke), hängt 10.1 am
+längsten. Daher: **10.3 und 10.4** zuerst (reines Python, ohne GPU und ohne QM-Daten testbar), dann **10.2** (MCH-Wand),
+**10.5** (Gegenwand) und ein erster **Proxy-Lauf ohne Farbstoff** (Höhe und Orientierung des 5′-Endes/der 5′-Endbase als
+Stellvertreter für den Farbstoff, wie im Beispiel `aptamer_on_graphene`), danach **10.1**, sobald `dye.json` aus elliDFT
+vorliegt, zuletzt **10.6**. Der Proxy-Lauf liefert früh die geometrische Aussage (Endhöhe gegen Sequenz, MCH, λ),
+nicht aber die Farbstoff-Stapelung oder -Wandhaftung.
+
 ### Phase 10.1 – FAM-Rest und Konstruktaufbau (ADR 0015)
 
 **Aufgaben**
 1. `data/dyes/fam_c6/` mit `STRUCTURE.md` (Lieferantenstruktur), `dye.json`, `frcmod`, `lib`/`mol2`; Quelle und
    Herkunft laut ADR 0015. Dateien < 1 MB.
-2. `tools/build_construct.py`: Sequenz + Konstruktparameter → `tleap` (OL21 + GAFF2 + FAM-frcmod, mbondi3) →
-   `prmtop/inpcrd`; Aufruf aus Python. `environment.yml`: `ambertools` mit Begründung im PR.
+2. `tools/build_construct.py`: Sequenz + Konstruktparameter → Topologie aus Nukleotid-Bausteinen und FAM-Rest
+   (OpenMM-ForceField-XML `fam_c6.xml`, von Hand typisiert, ADR 0015) → `builder.from_openmm`. Kein `tleap`/
+   `antechamber` im Produktionsweg (Vorgabe: Drittsoftware nur für Tests); OL21-Verfügbarkeit in OpenMM vorher prüfen (OQ-24).
 3. `builder.from_openmm`-Weg für Sonderrest prüfen (GB-Parameter, Neck-Index); bei Lücke Builder erweitern,
    OBC2/GBn2-Pfade unverändert lassen.
 4. `builder.dye_probe(spec, dye_json)`: Gruppe und Achse des Übergangsdipols (Kabsch-Ausrichtung).

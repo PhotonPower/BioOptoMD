@@ -199,6 +199,7 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
   Structs unterschiedlich aus. Vor dem Push mit beiden prüfen oder Kommentare über die Member setzen.
 
 ## Nächster konkreter Schritt
+0. **Vorgabe des Projektinhabers (2026-12-16):** alles selbst implementieren, Drittsoftware nur für Tests; Plan und ADR 0015 entsprechend angepasst, Folgefragen in OQ-24. Reihenfolge innerhalb Phase 10: siehe ROADMAP „Empfohlene Reihenfolge“.
 0. **Entscheidung des Projektinhabers zur Planung vom 2026-12-16:** ADR 0013 (Löschmodell), 0014 (MCH-Wand), 0015 (FAM-Pipeline und Datenformat) annehmen oder ändern; Teilphasen 10.1–10.6 und Abnahmetests bestätigen; Lieferantenstruktur von FAM/Thiol nennen (OQ-18). Erst danach Phase 10 starten. Parallel entsteht in elliDFT der QM-Teil (`docs/Parametrisierung-Farbstoffe.md` dort).
 1. Validierung GBn2 + OL21 (OQ-15: Duplex-Stabilität, Hairpin-Faltung) oder nächste Erweiterung
    (Cell-List, ImageChargeForce, CG, MD↔FEM) – Entscheidung des Projektinhabers;

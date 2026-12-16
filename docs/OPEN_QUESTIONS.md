@@ -32,6 +32,7 @@ Die Vorschläge aus den Reviews vom 2026-11-04 (inklusive der Nachträge aus Rev
 | OQ-21 | open | Gegenwand für das Bakterium: Welche Potentialform (sterisch, DLVO-artig, Glykokalyx/LPS) und welche Annäherungsgeschwindigkeit sind sinnvoll? Reicht eine ebene Wand auf der Aptamerskala? | – | Vorschlag Phase 10.5: ebene Wand über Gitterpotential, Höhe als Parameter, nur Gedankenexperiment. | – (offen) |
 | OQ-22 | open | Schaltkriterium: Wie wird „Schalten“ ohne Zielmodell beschrieben (obere Abstandsänderung durch Ziehen/Festhalten eines Abschnitts, Faltungsenergie gegen Bindungsenergie)? | – | Vorschlag: Zug-/Umbrella-Läufe + Faltungsfreie Energie (Phase 10.4); Aussage nur als Obergrenze und Rangfolge. | – (offen) |
 | OQ-23 | open | Wechselwirkung des Farbstoffs mit Gold: LJ-Parameter der Wand für FAM-Atome (Lorentz-Berthelot mit λ), Physisorption von Carboxylat und Phenolat, Bildladungen für das Dianion nahe der Oberfläche (OQ-16). Wie stark verfälscht das die Grundlöschung? | – | Vorschlag: λ-Scan als Sensitivitätsstudie, Abgleich mit gemessener Grundlöschung; Bildladung nur als dokumentierte Fehlerquelle. | – (offen) |
+| OQ-24 | open | Vorgabe „alles selbst implementieren, Drittsoftware nur für Tests“ (Projektinhaber, 2026-12-16): Was zählt als Drittsoftware? Dürfen veröffentlichte Parametertabellen (OL21, GAFF2) als **Daten** übernommen werden? Bleibt OpenMM als Eingabeleser des Builders (seit Phase 7) erlaubt? Welche OL21-Parameter liefert OpenMM, und reicht der Aufbau der Startstruktur ohne `tleap`? | – | Vorschlag Claude: Parametertabellen als Daten ja (Quelle, Version, Lizenz im JSON/`data/`), OpenMM bleibt Eingabeleser wie in Phase 7 (kein Rechenpfad), `tleap`/`antechamber`/`parmchk2` und alle QM-Programme nur in Tests. Vor Phase 10.1 zu bestätigen. | – (offen) |
 
 Implementierungsnotizen aus den Phasen 1–6 (Stand vor der Entscheidung):
 - **OQ-03:** OL15 + GAFF2. Phase-4-Testsystem enthält mangels verfügbarer GAFF2/RESP-Parameter keinen Fluorophor; Platzhalter: zweiter DNA-Duplex (1558 Atome, `make_duplex_ions.py`).
@@ -216,10 +217,10 @@ bewerten (z. B. GB-Neck3 oder OL21-angepasste Radien).
 al. 2015, Bibliographie und Abstract); chemRxiv 666325fbe7ccf7753a3a337c (GB-Neck3-Preprint, 2024).
 Volltext von PMC4805114 nicht eingesehen (Browser-Prüfung), Trainingskraftfeld daher unverifiziert.
 
-## Nachtrag 2026-12-16 · Anwendungsfall FAM-Aptamer auf Gold (OQ-18 bis OQ-23)
+## Nachtrag 2026-12-16 · Anwendungsfall FAM-Aptamer auf Gold (OQ-18 bis OQ-24)
 
-Planung von Claude, Details in `docs/ANWENDUNGSFALL_FAM_GOLD.md`, ADR 0013 bis 0015 und ROADMAP Phase 10. Alle sechs
-Fragen sind `open`; nichts davon ist entschieden.
+Planung von Claude, Details in `docs/ANWENDUNGSFALL_FAM_GOLD.md`, ADR 0013 bis 0015 und ROADMAP Phase 10. Alle sieben
+Fragen (OQ-18 bis OQ-24) sind `open`; nichts davon ist entschieden.
 
 - **Roadmap-Abweichung (OQ-20):** ROADMAP Phase 7 Aufgabe 2 nennt eine „optionale SAM/MCH-Wand“. Im Code gibt es
   sie nicht (Phase 7 wurde ohne sie abgenommen). Die Lücke wird in Phase 10.2 geschlossen, sofern ADR 0014 angenommen

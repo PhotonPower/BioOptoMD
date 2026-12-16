@@ -34,14 +34,15 @@ Messung (Abstandsreihe, §4) belastbar.
 | Aufgabe | Projekt | Stand |
 |---|---|---|
 | Übergangsdipolachse von FAM (TD-DFT), α(ω) für Optik-Tabellen | elliDFT | heute möglich, Plan K0 |
-| ESP-Punkte, RESP-Fit, relaxierte Torsionsscans, C-PCM | elliDFT (oder PySCF/Psi4/ORCA) | fehlt in elliDFT, Plan K1–K4 |
+| ESP-Punkte, RESP-Fit, relaxierte Torsionsscans, C-PCM | elliDFT (Eigenimplementierung) | fehlt in elliDFT, Plan K1–K4 |
 | FAM-Rest, Konstruktaufbau, MD auf Gold, Observer | BioOptoMD | Phase 10.1 |
 | MCH-Rückfüllschicht | BioOptoMD | Phase 10.2 (ADR 0014) |
 | Löschmodell, Kalibrierung, PMF/WHAM | BioOptoMD (Python) | Phase 10.3/10.4 (ADR 0013) |
 | Gegenwand („Bakterium“), Screening-Workflow | BioOptoMD | Phase 10.5/10.6 |
 | Abstandsreihe auf Gold, Oligobestellung | Labor (Projektinhaber) | siehe §4 |
 
-Ein QM-Programm der Wahl ist austauschbar, solange es das Datenformat aus ADR 0015 erzeugt.
+**Vorgabe des Projektinhabers (2026-12-16): alles wird selbst implementiert, Drittsoftware nur für Tests.** QM-Daten
+für die Produktionsparameter kommen deshalb nur aus elliDFT; PySCF, ORCA, AmberTools u. Ä. dienen als Referenz in Tests.
 **Gold wird in keinem DFT-Schritt gerechnet** (elliDFT kann nur H bis Cl); die Löschung wird im Modell
 (ADR 0013) behandelt und experimentell kalibriert.
 
@@ -89,7 +90,10 @@ Ohne sie bleibt das Löschmodell qualitativ:
    vor der Verwendung an der Quelle zu prüfen.
 8. **Zusammenarbeit mit elliDFT:** Schnittstelle ist ausschließlich das Datenformat aus ADR 0015. Änderungen am
    Schema brauchen einen ADR-Eintrag hier und einen Eintrag in `docs/Entscheidungen.md` dort.
-9. **Statusübergabe:** Am Ende jeder Sitzung `docs/STATUS.md` aktualisieren (AGENTS §2.4), mit Commit-Hashes,
+9. **Drittsoftware:** Weder Produktionsparameter noch Produktionsergebnisse werden mit Drittsoftware erzeugt.
+   Referenzrechnungen in Tests sind erlaubt und als `reference` zu markieren. Zweifelsfälle (Parametertabellen als
+   Daten, OpenMM als Eingabeleser) nicht selbst entscheiden, sondern in `OPEN_QUESTIONS.md` (OQ-24) eintragen.
+10. **Statusübergabe:** Am Ende jeder Sitzung `docs/STATUS.md` aktualisieren (AGENTS §2.4), mit Commit-Hashes,
    offenen Punkten und dem nächsten konkreten Schritt.
 
 ## 6. Offene Entscheidungen des Projektinhabers (Auswahl)
