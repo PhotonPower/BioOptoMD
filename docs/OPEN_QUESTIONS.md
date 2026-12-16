@@ -26,6 +26,12 @@ Die Vorschläge aus den Reviews vom 2026-11-04 (inklusive der Nachträge aus Rev
 | OQ-15 | assumption | GB-Modell und Radiensatz für Nukleinsäuren: OBC2 (mbondi2, ADR 0004) oder GB-neck2 (GBn2, mbondi3, Nguyen et al. 2014), das für DNA/RNA-Strukturen als deutlich besser gilt? | – | Projektinhaber 2026-11-05: zuerst OBC2 mit mbondi2 und Salzkorrektur (ADR 0010); GBn2 mit mbondi3 und Nukleinsäure-Parametern als zweites Modell ergänzt (ADR 0012, Phase 9.3). **Entschieden 2026-11-05 (§OQ-15):** GBn2 als Default für Nukleinsäure-Systeme; Validierung mit OL21 vor Produktionsläufen offen. | Projektinhaber (2026-11-05) |
 | OQ-16 | open | GB nahe der Oberfläche: Die Wand (Graphen/Gold) ist im GB-Modell Lösungsmittel; die dielektrische Grenze (Desolvatation an der Oberfläche, Bildladungen) fehlt. Wie modellieren (Wand als Niedrig-ε-Halbraum in den Born-Integralen, ImageChargeForce)? Folgen: Desolvatation an der Wand fehlt, ACE überschätzt die zugängliche Fläche an der Wand, der Gouy-Chapman-Wandterm arbeitet weiter mit κ (konsistent, aber nicht aus GB abgeleitet). | – | Vorerst nicht modelliert, in ADR 0010 dokumentiert. | – (offen) |
 | OQ-17 | open | Replica Exchange mit Gouy-Chapman: Ist Φ0 der diffusen Schicht über die Temperaturleiter konstant (fest vorgegebenes Potential) oder folgt es bei fester Oberflächenladung der Grahame-Gleichung Φ0(T, κ)? | – | Φ0 fest über alle Zustände; κ folgt dem Zustand (ADR 0011). | – (offen) |
+| OQ-18 | open | FAM-Konstrukt: Welche exakte Struktur haben Linker und Thiolmodifikation (Lieferant)? Wie werden FAM-Rest und Linker parametrisiert (GAFF2 + RESP, QM-Quelle: elliDFT oder anderes Programm), und passt ihre Kombination mit OL21? | – | Vorschlag ADR 0015: Datenblatt festhalten, GAFF2 + RESP am gekappten Fragment (Dianion, Lösungsmittelmodell), Torsionsscans, Validierung gegen QM und expliziten Wasserlauf. AMBER-DYES enthält laut Review 2 keine Nukleinsäure-Linker, Fluorescein dort nicht geprüft. | – (offen) |
+| OQ-19 | open | Löschmodell des Goldes: NSET-artig (n = 4) oder Planarspiegel (n = 3), welche Bezugsebene (z_top + δ_ref), isotrop oder orientierungsabhängig? Wie wird d₀ kalibriert? | – | Vorschlag ADR 0013: Auswertemodell in Python, d₀, n, δ_ref aus einer Abstandsreihe (starre Abstandshalter) gefittet; Mittelung static/dynamic; Tabellenschnittstelle für Solver-Daten. | – (offen) |
+| OQ-20 | open | MCH-/SAM-Schicht: Wie wird die Bedeckung θ_MCH auf Höhe und Stärke der Zusatzwand abgebildet, und woran wird sie kalibriert (Fluoreszenz, Schichtdicke)? | – | Vorschlag ADR 0014: weiche WCA-artige Wand ab z_MCH ≈ 0,8–1,0 nm über `VoxelGridForce3D`, θ_MCH skaliert die Stärke; Scanparameter, nicht Vorhersagewert. Roadmap Phase 7 nannte die Wand, Umsetzung fehlte. | – (offen) |
+| OQ-21 | open | Gegenwand für das Bakterium: Welche Potentialform (sterisch, DLVO-artig, Glykokalyx/LPS) und welche Annäherungsgeschwindigkeit sind sinnvoll? Reicht eine ebene Wand auf der Aptamerskala? | – | Vorschlag Phase 10.5: ebene Wand über Gitterpotential, Höhe als Parameter, nur Gedankenexperiment. | – (offen) |
+| OQ-22 | open | Schaltkriterium: Wie wird „Schalten“ ohne Zielmodell beschrieben (obere Abstandsänderung durch Ziehen/Festhalten eines Abschnitts, Faltungsenergie gegen Bindungsenergie)? | – | Vorschlag: Zug-/Umbrella-Läufe + Faltungsfreie Energie (Phase 10.4); Aussage nur als Obergrenze und Rangfolge. | – (offen) |
+| OQ-23 | open | Wechselwirkung des Farbstoffs mit Gold: LJ-Parameter der Wand für FAM-Atome (Lorentz-Berthelot mit λ), Physisorption von Carboxylat und Phenolat, Bildladungen für das Dianion nahe der Oberfläche (OQ-16). Wie stark verfälscht das die Grundlöschung? | – | Vorschlag: λ-Scan als Sensitivitätsstudie, Abgleich mit gemessener Grundlöschung; Bildladung nur als dokumentierte Fehlerquelle. | – (offen) |
 
 Implementierungsnotizen aus den Phasen 1–6 (Stand vor der Entscheidung):
 - **OQ-03:** OL15 + GAFF2. Phase-4-Testsystem enthält mangels verfügbarer GAFF2/RESP-Parameter keinen Fluorophor; Platzhalter: zweiter DNA-Duplex (1558 Atome, `make_duplex_ions.py`).
@@ -210,6 +216,21 @@ bewerten (z. B. GB-Neck3 oder OL21-angepasste Radien).
 al. 2015, Bibliographie und Abstract); chemRxiv 666325fbe7ccf7753a3a337c (GB-Neck3-Preprint, 2024).
 Volltext von PMC4805114 nicht eingesehen (Browser-Prüfung), Trainingskraftfeld daher unverifiziert.
 
+## Nachtrag 2026-12-16 · Anwendungsfall FAM-Aptamer auf Gold (OQ-18 bis OQ-23)
+
+Planung von Claude, Details in `docs/ANWENDUNGSFALL_FAM_GOLD.md`, ADR 0013 bis 0015 und ROADMAP Phase 10. Alle sechs
+Fragen sind `open`; nichts davon ist entschieden.
+
+- **Roadmap-Abweichung (OQ-20):** ROADMAP Phase 7 Aufgabe 2 nennt eine „optionale SAM/MCH-Wand“. Im Code gibt es
+  sie nicht (Phase 7 wurde ohne sie abgenommen). Die Lücke wird in Phase 10.2 geschlossen, sofern ADR 0014 angenommen
+  wird. Bis dahin ist die Aussage „MCH-Wand vorhanden“ in PHYSICS_MODEL §4.2 und OQ-07 nur ein Plan.
+- **OQ-03 (Ergänzung):** Die Farbstoffwahl für diesen Anwendungsfall ist 6-FAM (Entscheidung des Projektinhabers
+  im Gespräch am 2026-12-16, nicht in einem ADR festgehalten). AMBER-DYES wurde für Fluorescein nicht geprüft.
+- **OQ-16 (Ergänzung):** Das Dianion von FAM liegt nahe an einer Metalloberfläche; die fehlende dielektrische
+  Grenze und Bildladungen betreffen Haftung und Höhe des Farbstoffs direkt (OQ-23).
+- **Datenaustausch mit elliDFT:** Format in ADR 0015; Plan der Gegenseite
+  `docs/Parametrisierung-Farbstoffe.md` im Repository elliDFT.
+
 ## Checkliste: Literatur/Zahlen (Stand Review 2, 2026-11-04)
 
 Legende: [x] bibliographisch bestätigt (Websuche), Zahlenwerte wie angegeben · [~] Quelle bestätigt, Zahlenwert nur aus Sekundärquelle oder nicht geprüft · [ ] offen
@@ -234,3 +255,9 @@ Legende: [x] bibliographisch bestätigt (Websuche), Zahlenwerte wie angegeben ·
 - [~] Au–S-Adsorptionsplatz/-höhe: Literatur uneinheitlich (Bridge/Hollow/Adatom), kein fester Wert
 - [ ] Futera & Blumberger, Au–S-Parameter kompatibel mit GolP-CHARMM (Zeitschrift)
 - [ ] ε_r(T) von Wasser (Malmberg & Maryott 1956)
+- [ ] NSET/Planarspiegel: Chance, Prock & Silbey, Adv. Chem. Phys. 37, 1 (1978); Persson & Lang, Phys. Rev. B 26, 5409 (1982); Yun et al., J. Am. Chem. Soc. 127, 3115 (2005) (alle aus dem Gedächtnis, nicht geprüft; Exponenten n = 3/4 und d₀ für Fluorescein auf Gold nicht belegt)
+- [ ] RESP: Bayly, Cieplak, Cornell & Kollman, J. Phys. Chem. 97, 10269 (1993) (aus dem Gedächtnis)
+- [ ] GAFF: Wang, Wolf, Caldwell, Kollman & Case, J. Comput. Chem. 25, 1157 (2004) (aus dem Gedächtnis)
+- [ ] WHAM: Kumar et al., J. Comput. Chem. 13, 1011 (1992); MBAR: Shirts & Chodera, J. Chem. Phys. 129, 124105 (2008); Jarzynski, Phys. Rev. Lett. 78, 2690 (1997) (aus dem Gedächtnis)
+- [ ] Fluoreszenzlebensdauer von Fluorescein (etwa 4 ns) und pKa (etwa 6,4) – Wert und Bedingungen nicht belegt
+- [ ] OL21: Zgarbová et al., J. Chem. Theory Comput. 17, 6183 (2021) (aus dem Gedächtnis; Bibliographie in dieser Datei bisher nur für OL24 bestätigt)

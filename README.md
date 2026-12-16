@@ -26,6 +26,7 @@ Begründung und Abgrenzung: [`docs/adr/0001-eigene-engine.md`](docs/adr/0001-eig
 | [`docs/TESTING.md`](docs/TESTING.md) | Teststrategie, Toleranzen, Referenzdaten |
 | [`docs/CODING_GUIDELINES.md`](docs/CODING_GUIDELINES.md) | C++/CUDA/Python-Stil |
 | [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) | Offene wissenschaftliche/technische Fragen |
+| [`docs/ANWENDUNGSFALL_FAM_GOLD.md`](docs/ANWENDUNGSFALL_FAM_GOLD.md) | Anwendungsfall FAM-Thiol-Aptamer auf Gold, Anweisungen für Agenten (Phase 10, Vorschlag) |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 
 ## Zielhardware
