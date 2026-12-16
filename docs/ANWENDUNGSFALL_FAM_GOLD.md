@@ -6,10 +6,11 @@ Arbeitsgrundlage für Phase 10 (`docs/ROADMAP.md`) und verbindet BioOptoMD mit d
 
 ## 1. Ziel und Fragestellung
 
-Im Projekt LEGIOPLAS (Fraunhofer IKTS/IZI-BB) sollen Legionellen mit Aptameren auf einer plasmonischen
-Goldnanostruktur nachgewiesen werden. Der Direktnachweis der Bakterien über die Plasmonenresonanz blieb bei
-10⁹ KBE/ml ohne signifikantes Signal. Als zweiter Ausleseweg wird eine **Fluoreszenzlöschung durch Gold**
-untersucht:
+Legionellen sollen mit Aptameren auf Gold nachgewiesen werden. Der direkte plasmonische Nachweis ganzer Bakterien
+ist begrenzt (geringe Feldreichweite, ähnlicher Brechungsindex, langsamer Stofftransport). Als Ausleseweg wird eine
+**Fluoreszenzlöschung durch Gold** untersucht. Ausgangspunkt sind **veröffentlichte Aptamere** (Entscheidung des
+Projektinhabers, 2026-12-16): AY-19 (Startkandidat), AY-29, R10C5 (Benchmark, patentiert), optional S29. Für keines ist eine
+Konformationsänderung beim Binden belegt; das ist Teil der Weiterentwicklung im Labor (Laborplan des Projektinhabers, nicht im Repository) und nicht Gegenstand des Codes.
 
 - **Variante 1 (Schalter):** Das Aptamer ist an Gold gebunden (3′-Thiol), trägt 5′-6-FAM, und der Farbstoff ist
   im ungebundenen Zustand durch das Gold gelöscht. Bindet das Bakterium, soll sich der Farbstoff vom Gold
@@ -48,13 +49,15 @@ für die Produktionsparameter kommen deshalb nur aus elliDFT; PySCF, ORCA, Amber
 
 ## 3. Konstrukt (vorgeschlagen, zu bestätigen)
 
-- Orientierung **5′-6-FAM … 3′-Thiol.** Begründung: Die FACS-Bindungsstudien im Projekt liefen mit
-  5′-FAM-markierten Aptameren; so bleibt die geprüfte Bindungssituation erhalten. Das bisherige
-  Immobilisierungsprotokoll (IKTS-Bericht, 5′-Thiol) müsste umgekehrt werden.
+- Orientierung **5′-6-FAM … 3′-Thiol** als Ausgangskonstrukt. Die veröffentlichten Bindungsstudien nutzten 5′-FAM bzw.
+  5′-FITC; ob Farbstoff und Thiol an diesen Positionen die Bindung stören, ist nicht gezeigt. Die Markierungsposition
+  (5′, 3′, intern) ist daher eine Variable der Konstruktfamilie, kein Fixpunkt.
+- Jedes Konstrukt in zwei Längen: nur Zufallsregion und mit Primerbereichen. Ob die Primerbereiche zur Bindung beitragen,
+  ist offen (Xiong et al. vermuten es für S-Aptamere).
 - Linker und Thiolmodifikation (C3 oder C6) laut Datenblatt des Lieferanten, vor Parametrisierung als
   `data/dyes/fam_c6/STRUCTURE.md` festhalten (ADR 0015).
-- Kontrollen für die Simulation und das Experiment: ohne Thiol, ohne FAM, gekürzte Sequenz, Aptamer der
-  Nicht-Binder (AptCon1/2, Apt11 im LEGIOPLAS-Bericht), zufällige Sequenz gleicher Länge.
+- Kontrollen für die Simulation und das Experiment: ohne Thiol, ohne FAM, gekürzte Sequenz, Scramble
+  oder zufällige Sequenz gleicher Länge und Zusammensetzung.
 
 ## 4. Experimentelle Kalibrierung (Labor, nicht Teil des Codes)
 
