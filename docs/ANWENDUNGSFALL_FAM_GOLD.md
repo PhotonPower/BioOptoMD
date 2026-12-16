@@ -1,6 +1,6 @@
 # Anwendungsfall: FAM-markiertes Thiol-Aptamer auf Gold (Fluoreszenzlöschung)
 
-Stand: 2026-12-16 (Planung, Vorschlag von Claude; vom Projektinhaber nicht bestätigt). Dieses Dokument ist die
+Stand: 2026-12-16 (Planung von Claude; ADR und Phase vom Projektinhaber am selben Tag bestätigt). Dieses Dokument ist die
 Arbeitsgrundlage für Phase 10 (`docs/ROADMAP.md`) und verbindet BioOptoMD mit dem Schwesterprojekt
 **elliDFT** (`github.com/PhotonPower/elliDFT`, Plan: `docs/Parametrisierung-Farbstoffe.md` dort).
 
@@ -71,9 +71,9 @@ Ohne sie bleibt das Löschmodell qualitativ:
 
 ## 5. Anweisungen für Agenten (verbindlich zusätzlich zu `AGENTS.md`)
 
-1. **Reihenfolge:** Phase 10 beginnt erst, wenn der Projektinhaber sie in `docs/STATUS.md` freigibt und die
-   Abnahmekriterien bestätigt. ADR 0013–0015 sind seit 2026-12-16 `Accepted`. Bis zur Freigabe sind nur
-   Interface-Stubs und Referenzdaten erlaubt.
+1. **Reihenfolge:** Phase 10 ist seit 2026-12-16 freigegeben (`docs/STATUS.md`), ebenso die Abnahmekriterien;
+   ADR 0013–0015 sind `Accepted`. Gearbeitet wird in der Reihenfolge der ROADMAP („Empfohlene Reihenfolge
+   innerhalb Phase 10“). Abhängigkeiten von elliDFT (`dye.json`) blockieren nur 10.1, nicht die übrigen Teilphasen.
 2. **Kein Raten bei Chemie:** Die Struktur von FAM-Linker und Thiolmodifikation kommt vom Lieferanten-Datenblatt.
    Ohne dieses Dokument keine Parametrisierung (Eintrag in `docs/OPEN_QUESTIONS.md`, OQ-18).
 3. **Parameter nicht wegkalibrieren:** d₀, n, δ_ref, λ, θ_MCH, ε_MCH sind Kalibrier- bzw. Scanparameter. Sie
@@ -99,7 +99,7 @@ Ohne sie bleibt das Löschmodell qualitativ:
 
 ## 6. Offene Entscheidungen des Projektinhabers (Auswahl)
 
-- Bestätigung der Teilphasen 10.1–10.6 und der Abnahmekriterien (ADR 0013–0015 sind angenommen).
+- (erledigt 2026-12-16) Bestätigung der Teilphasen 10.1–10.6 und der Abnahmekriterien; ADR 0013–0015 sind angenommen.
 - Lieferantenstruktur von FAM und Thiolmodifikation; pH- und Salzbedingungen des Sensors; Goldfilmspezifikation.
 - Ob die Abstandsreihe (§4) im Labor durchgeführt wird und wann.
 - Ob Variante 2 (SIA) in Phase 10 mitgeplant wird (aktuell nur Variante 1 im Umfang).

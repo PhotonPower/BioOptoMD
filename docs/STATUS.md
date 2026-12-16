@@ -2,8 +2,8 @@
 
 > Diese Datei wird am Ende **jeder** Arbeitssitzung aktualisiert (AGENTS.md §2.4).
 
-**Aktive Phase:** 9+ – nächste Erweiterung nach Entscheidung des Projektinhabers.
-**Vorschlag (2026-12-16, nicht freigegeben):** Phase 10 „FAM-Aptamer auf Gold: Löschung und Konstruktdesign“ (ROADMAP Phase 10, ADR 0013–0015 *Accepted* am 2026-12-16, Phase und Abnahmekriterien noch nicht freigegeben, OQ-18…24). Branch `phase-10/farbstoff-gold-loeschung` enthält nur Dokumentation; kein Code, keine Tests geändert.
+**Aktive Phase:** 10 – FAM-Aptamer auf Gold: Löschung und Konstruktdesign (freigegeben vom Projektinhaber am 2026-12-16, Teilphasen 10.1–10.6 und Abnahmekriterien wie in ROADMAP Phase 10).
+**Phase 10 (2026-12-16 freigegeben, noch nichts implementiert):** Phase 10 „FAM-Aptamer auf Gold: Löschung und Konstruktdesign“ (ROADMAP Phase 10, ADR 0013–0015 *Accepted* und Phase samt Abnahmekriterien freigegeben am 2026-12-16, OQ-18…24). Branch `phase-10/farbstoff-gold-loeschung` (PR #26) enthält bisher nur Dokumentation; kein Code, keine Tests geändert.
 **Phase 9.3 (GB-neck2) abgenommen** am 2026-11-05, ADR 0012 und Abnahmekriterien bestätigt.
 **Phase 9.2 (Replica Exchange) abgenommen** am 2026-11-05, ADR 0011 und Abnahmekriterien bestätigt.
 **Phase 8 abgenommen** am 2026-11-05 durch den Projektinhaber (RTX 3090, PR #11).
@@ -200,7 +200,7 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 
 ## Nächster konkreter Schritt
 0. **Vorgabe des Projektinhabers (2026-12-16):** alles selbst implementieren, Drittsoftware nur für Tests; Plan und ADR 0015 entsprechend angepasst, Folgefragen in OQ-24 (am 2026-12-16 vom Projektinhaber bestätigt: Parametertabellen als Daten und OpenMM als Eingabeleser erlaubt; offen nur die OL21-Verfügbarkeit in OpenMM). Reihenfolge innerhalb Phase 10: siehe ROADMAP „Empfohlene Reihenfolge“.
-0. **Entscheidung des Projektinhabers zur Planung vom 2026-12-16:** ADR 0013 (Löschmodell), 0014 (MCH-Wand), 0015 (FAM-Pipeline und Datenformat) sind am 2026-12-16 *Accepted*. Offen: Teilphasen 10.1–10.6 und Abnahmetests bestätigen, Phase 10 freigeben; Lieferantenstruktur von FAM/Thiol nennen (OQ-18). Erst danach Phase 10 starten (Implementierung beginnt erst nach dieser Freigabe). Parallel entsteht in elliDFT der QM-Teil (`docs/Parametrisierung-Farbstoffe.md` dort).
+0. **Entscheidung des Projektinhabers zur Planung vom 2026-12-16:** ADR 0013 (Löschmodell), 0014 (MCH-Wand), 0015 (FAM-Pipeline und Datenformat) sind am 2026-12-16 *Accepted*. Teilphasen 10.1–10.6, Abnahmetests und Freigabe von Phase 10 sind am 2026-12-16 bestätigt. Noch offen: Lieferantenstruktur von FAM/Thiol nennen (OQ-18). Reihenfolge laut ROADMAP „Empfohlene Reihenfolge“: zuerst 10.3 und 10.4 (Python, ohne GPU), dann 10.2, 10.5, Proxy-Lauf, 10.1 (sobald `dye.json` aus elliDFT vorliegt), 10.6. Parallel entsteht in elliDFT der QM-Teil (`docs/Parametrisierung-Farbstoffe.md` dort).
 1. Validierung GBn2 + OL21 (OQ-15: Duplex-Stabilität, Hairpin-Faltung) oder nächste Erweiterung
    (Cell-List, ImageChargeForce, CG, MD↔FEM) – Entscheidung des Projektinhabers;
    OQ-14/15/16/17 entscheiden; PRs #1 → #6, #9 → #13 nacheinander mergen.
