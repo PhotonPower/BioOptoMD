@@ -213,3 +213,142 @@ Dokumentation, Verzeichnisstruktur, Agenten-Anweisungen, Build-Entwürfe.
 - Cell-List-Strategy für > 10 k Atome
 - Coarse-Grained-Kraftfelder (MARTINI, ENM für Antikörper)
 - Gekoppelte MD ↔ FEM-Iteration (optische Kräfte rückgekoppelt)
+
+---
+
+## Phase 10 – FAM-Aptamer auf Gold: Löschung und Konstruktdesign (freigegeben 2026-12-16)
+
+Stand 2026-12-16, Vorschlag von Claude. ADR 0013–0015 sind am 2026-12-16 vom Projektinhaber auf `Accepted` gesetzt. **Die Phase ist am 2026-12-16 vom
+Projektinhaber freigegeben (aktiv, siehe `docs/STATUS.md`).** Kontext und Anweisungen: `docs/ANWENDUNGSFALL_FAM_GOLD.md`.
+Abhängigkeit: QM-Daten für FAM (elliDFT Plan `Parametrisierung-Farbstoffe.md` oder ein anderes QM-Programm, Format
+ADR 0015). Die Abnahmekriterien sind vom Projektinhaber bestätigt (2026-12-16); Änderungen daran nur mit Eintrag in `docs/STATUS.md`. Jede Teilphase endet
+einzeln mit grünen Tests (AGENTS §2.1).
+
+### Empfohlene Reihenfolge innerhalb Phase 10 (Vorschlag Claude, 2026-12-16)
+
+Weil die FAM-Parameter erst aus elliDFT kommen (K1/K2 → P3 → P10 → K5, mehrere große Blöcke), hängt 10.1 am
+längsten. Daher: **10.3 und 10.4** zuerst (reines Python, ohne GPU und ohne QM-Daten testbar), dann **10.2** (MCH-Wand),
+**10.5** (Gegenwand) und ein erster **Proxy-Lauf ohne Farbstoff** (Höhe und Orientierung des 5′-Endes/der 5′-Endbase als
+Stellvertreter für den Farbstoff, wie im Beispiel `aptamer_on_graphene`), danach **10.1**, sobald `dye.json` aus elliDFT
+vorliegt, zuletzt **10.6**. Der Proxy-Lauf liefert früh die geometrische Aussage (Endhöhe gegen Sequenz, MCH, λ),
+nicht aber die Farbstoff-Stapelung oder -Wandhaftung.
+
+### Phase 10.1 – FAM-Rest und Konstruktaufbau (ADR 0015)
+
+**Aufgaben**
+1. `data/dyes/fam_c6/` mit `STRUCTURE.md` (Lieferantenstruktur), `dye.json`, `frcmod`, `lib`/`mol2`; Quelle und
+   Herkunft laut ADR 0015. Dateien < 1 MB.
+2. `tools/build_construct.py`: Sequenz + Konstruktparameter → Topologie aus Nukleotid-Bausteinen und FAM-Rest
+   (OpenMM-ForceField-XML `fam_c6.xml`, von Hand typisiert, ADR 0015) → `builder.from_openmm`. Kein `tleap`/
+   `antechamber` im Produktionsweg (Vorgabe: Drittsoftware nur für Tests); OL21-Verfügbarkeit in OpenMM vorher prüfen (OQ-24).
+3. `builder.from_openmm`-Weg für Sonderrest prüfen (GB-Parameter, Neck-Index); bei Lücke Builder erweitern,
+   OBC2/GBn2-Pfade unverändert lassen.
+4. `builder.dye_probe(spec, dye_json)`: Gruppe und Achse des Übergangsdipols (Kabsch-Ausrichtung).
+5. Referenzdaten per Skript `tests/reference/make_fam_ssdna.py` (OpenMM, expliziter Wasser-Referenzlauf kurz,
+   nicht committen, AGENTS Regel 17).
+
+**Abnahmetests (Vorschlag)**
+- `test_phase10.py::test_fam_builder_vs_openmm` (`reference`) – FAM-Fragment mit angehängtem Dinukleotid:
+  Energie und Kräfte aus dem Builder-Weg gegen OpenMM (Debye-Hückel und GBn2), Energie rel. < 1e-6, Kräfte
+  < 1e-4 der größten RMS-Kraft eines Terms.
+- `test_phase10.py::test_fam_gb_parameters` – Born-Radien und α/β/γ des Sonderrests gegen eine unabhängige
+  Zuordnung der mbondi3-Regeln (Referenz in `tests/reference/`), rel. < 1e-6.
+- `test_phase10.py::test_dye_probe_alignment` – Kabsch-RMSD des Referenzrahmens < 0.01 nm; berechnete Achse
+  gegen die Achse im JSON < 1°; Padding und Mehrfach-Replicas unabhängig.
+- `test_phase10.py::test_dye_json_schema` – Schema-Version, Einheiten, Gesamtladung = −2 (Rest) bzw. Summe der
+  RESP-Ladungen auf 1e-6 e, Herkunftsfelder vorhanden.
+- `test_phase10.py::test_fam_torsions_vs_qm` (`reference`, dokumentierend) – MM-Torsionsprofile gegen die QM-
+  Profile in `dye.json`; Abweichung (RMSE, maximale Barriere) wird ausgegeben und in STATUS dokumentiert, kein
+  automatisches Nachfitten im Test.
+- `test_phase10.py::test_fam_dinucleotide_vs_explicit` (`reference`, `slow`, dokumentierend) – Verteilung des
+  Abstands Farbstoff–Endbase (Stapelung) in GBn2 gegen expliziten Wasserlauf; Abweichung dokumentieren.
+
+### Phase 10.2 – MCH-/SAM-Wand (ADR 0014)
+
+**Aufgaben**
+1. `surface.mch_wall_potential(z0, sigma_w, eps, theta, ...)` → 1D-Potential und Gradient als 2×2×n_z-Gitter.
+2. `builder.add_mch_wall(ctx, ...)` über `VoxelGridForce3D`, Typauswahl (Anker/Linker `s = 0`).
+3. Sensitivitätsskript für Kennwerte (θ_MCH, z_MCH): Mittel- und Maximalhöhe des Farbstoffs.
+
+**Abnahmetests (Vorschlag)**
+- `test_phase10.py::test_mch_wall_force_energy` – Kraft = −dV/dz (finite Differenzen, rel. < 1e-4); V = 0 und F = 0
+  oberhalb z_MCH; stetig am Einsatz; Kraft unter F_max.
+- `test_phase10.py::test_mch_wall_type_selection` – Atome mit `s = 0` (Anker, Linker) spüren nichts; andere Atome
+  die berechnete Energie.
+- `test_phase10.py::test_mch_wall_xy_independence` – Energie unabhängig von x/y; Box-Änderung nach dem Anlegen
+  wird erkannt (Versionszähler).
+- `test_phase10.py::test_mch_wall_standing_height` (`slow`) – starres Testobjekt (z. B. ssDNA, 12 nt) mit/ohne
+  Wand: mittlere Endhöhe mit Wand größer; Ergebnis dokumentieren.
+
+### Phase 10.3 – Löschmodell und Kalibrierung (ADR 0013)
+
+**Aufgaben**
+1. `biooptomd.quench`: `nset_efficiency`, `planar_mirror_efficiency`, `fluorescence_ratio(d, regime, ...)`,
+   `from_table`, `fit_d0` (Least Squares mit Blockanalyse/Bootstrap), Ausgabe mit Unsicherheit.
+2. Integration in `analysis`: Auswerte-Funktion aus Observer-Rohdaten (`dipole`-Ergebnis) nach F/F₀(t).
+
+**Abnahmetests (Vorschlag)**
+- `test_quench.py::test_models_analytic` – E(d₀) = 1/2 für alle n; Grenzwerte d → 0 und ∞ auf 1e-12.
+- `test_quench.py::test_regimes_hand_calc` – synthetische Zeitreihe d(t): `static` und `dynamic` gegen
+  Handrechnung auf 1e-12; `dynamic` und `static` stimmen für konstantes d überein.
+- `test_quench.py::test_fit_recovers_d0` – synthetische Daten mit bekanntem (d₀, n) und Rauschen:
+  Parameter innerhalb 4σ; Unsicherheit wächst mit dem Rauschen.
+- `test_quench.py::test_from_table_interpolation` – Tabelle F/F₀(d, cos θ): Interpolation gegen analytische
+  Funktion auf 1e-6.
+
+### Phase 10.4 – Freie Energien: WHAM/MBAR und Jarzynski
+
+**Aufgaben**
+1. `analysis.wham` (1D, Umbrella-Fenster aus `HarmonicRestraintPullingForce` im Umbrella-Modus) und
+   `analysis.mbar` bzw. alternativ eine Kopplung an `pymbar` (nur mit Begründung, AGENTS Regel 15).
+2. `analysis.jarzynski(works, beta)`, Fehlerabschätzung per Bootstrap.
+3. Skript für Zug-/Umbrella-Läufe an Konstrukten (Gedankenexperiment „Endabstand ändern“).
+
+**Abnahmetests (Vorschlag)**
+- `test_analysis.py::test_wham_harmonic` – unabhängige harmonische Atome, mehrere Fenster: PMF gegen analytisch
+  innerhalb 4σ (Blockanalyse).
+- `test_analysis.py::test_wham_double_well` (`slow`) – bekannte Doppelmulde (analytisches Potential über
+  `VoxelGridForce3D`): Barriere innerhalb 4σ.
+- `test_analysis.py::test_jarzynski_gaussian` – Gauß-verteilte Arbeiten: ΔF = ⟨W⟩ − βσ²/2 innerhalb 4σ.
+
+### Phase 10.5 – Gegenwand („Bakterium“) als Potentialfeld
+
+**Aufgaben**
+1. `voxel.slab_potential(z_surface, height, kind=...)`: obere Wand über der Aptamerschicht (sterisch rein
+   repulsiv; optional exponentielle Abstoßung für DLVO-artige Elektrostatik, Parameter aus Debye-Länge).
+2. Skript, das die Höhe h der Gegenwand vorgibt (statisch und langsam herangefahren) und die Fluoreszenz-
+   Observable F/F₀(h) ausgibt.
+
+**Abnahmetests (Vorschlag)**
+- `test_phase10.py::test_slab_potential_force` – Kraft = −dV/dz (FD, rel. < 1e-4); Wirkung nur auf Atome mit
+  `s ≠ 0`.
+- `test_phase10.py::test_slab_compression` (`slow`) – Gegenwand komprimiert die Aptamerschicht: mittlere
+  Atomhöhe nimmt mit abnehmender Wandhöhe ab (monoton, 4σ).
+
+### Phase 10.6 – Screening-Workflow
+
+**Aufgaben**
+1. `tools/screen_constructs.py`: CSV (Name, Sequenz, Linker, θ_MCH, Faltungsvorgabe) → Batch aus Konstrukten
+   (ADR 0005, verschiedene Topologien) → Lauf mit/ohne REMD → Tabelle: ⟨d⟩, Verteilung von d, ⟨cos θ⟩, F/F₀
+   (ADR 0013), Faltungskennwerte (Endabstand, Anteil nativer Basenpaare), Unsicherheiten.
+2. Prüfen, ob `ReplicaExchange` mehrere unabhängige Gruppen (Konstrukt × Temperaturleiter) in einem Kontext
+   unterstützt; falls nein, ADR/Erweiterung vorschlagen, nicht stillschweigend umgehen.
+3. Beispiel `examples/fam_aptamer_on_gold/` (ersetzt für diesen Anwendungsfall `aptamer_on_graphene`).
+
+**Abnahmetests (Vorschlag)**
+- `test_phase10.py::test_screen_smoke` (`slow`) – 2 Konstrukte × 4 Replicas, 100 ps: endliche, normierte
+  Ausgaben, d > 0, Statusbits = 0, Wiederholung mit gleichem Seed bitidentisch.
+- `test_phase10.py::test_screen_batch_independence` – Ergebnis eines Konstrukts unabhängig von den übrigen im
+  Batch (Test aus ADR 0005 erweitert).
+
+### Gesamtabnahme Phase 10
+- `pytest` gesamt grün auf der Referenz-GPU (RTX 6000 Ada), `compute-sanitizer memcheck` ohne Fehler auf den neuen
+  GPU-Tests (Wand, Gegenwand).
+- Dokumentationsteil: Sensitivitätsstudie über λ (OQ-05), θ_MCH, Ankerhöhe (±0,05 nm, OQ-07), mit Aussage, welche
+  Konstruktreihenfolge davon abhängt (Rangstabilität) und welche nicht.
+- `docs/STATUS.md`, `docs/OPEN_QUESTIONS.md` (OQ-18 bis OQ-23) aktualisiert.
+
+### Nicht im Umfang von Phase 10
+- Bindung an das Bakterium (Zielmodell), Variante 2 (SIA mit komplementärem Fangstrang auf Gold), vollständige
+  Elektrodynamik der Löschung, plasmonische Fluoreszenzverstärkung, `ImageChargeForce` (OQ-16, nur als
+  Fehlerquelle dokumentieren), explizite MCH-Moleküle, Cell-List.

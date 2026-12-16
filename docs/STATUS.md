@@ -2,7 +2,8 @@
 
 > Diese Datei wird am Ende **jeder** Arbeitssitzung aktualisiert (AGENTS.md §2.4).
 
-**Aktive Phase:** 9+ – nächste Erweiterung nach Entscheidung des Projektinhabers.
+**Aktive Phase:** 10 – FAM-Aptamer auf Gold: Löschung und Konstruktdesign (freigegeben vom Projektinhaber am 2026-12-16, Teilphasen 10.1–10.6 und Abnahmekriterien wie in ROADMAP Phase 10).
+**Phase 10 (2026-12-16 freigegeben, noch nichts implementiert):** Phase 10 „FAM-Aptamer auf Gold: Löschung und Konstruktdesign“ (ROADMAP Phase 10, ADR 0013–0015 *Accepted* und Phase samt Abnahmekriterien freigegeben am 2026-12-16, OQ-18…24). Branch `phase-10/farbstoff-gold-loeschung` (PR #26) enthält bisher nur Dokumentation; kein Code, keine Tests geändert.
 **Phase 9.3 (GB-neck2) abgenommen** am 2026-11-05, ADR 0012 und Abnahmekriterien bestätigt.
 **Phase 9.2 (Replica Exchange) abgenommen** am 2026-11-05, ADR 0011 und Abnahmekriterien bestätigt.
 **Phase 8 abgenommen** am 2026-11-05 durch den Projektinhaber (RTX 3090, PR #11).
@@ -198,6 +199,8 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
   Structs unterschiedlich aus. Vor dem Push mit beiden prüfen oder Kommentare über die Member setzen.
 
 ## Nächster konkreter Schritt
+0. **Vorgabe des Projektinhabers (2026-12-16):** alles selbst implementieren, Drittsoftware nur für Tests; Plan und ADR 0015 entsprechend angepasst, Folgefragen in OQ-24 (am 2026-12-16 vom Projektinhaber bestätigt: Parametertabellen als Daten und OpenMM als Eingabeleser erlaubt; offen nur die OL21-Verfügbarkeit in OpenMM). Reihenfolge innerhalb Phase 10: siehe ROADMAP „Empfohlene Reihenfolge“.
+0. **Entscheidung des Projektinhabers zur Planung vom 2026-12-16:** ADR 0013 (Löschmodell), 0014 (MCH-Wand), 0015 (FAM-Pipeline und Datenformat) sind am 2026-12-16 *Accepted*. Teilphasen 10.1–10.6, Abnahmetests und Freigabe von Phase 10 sind am 2026-12-16 bestätigt. Noch offen: Lieferantenstruktur von FAM/Thiol nennen (OQ-18). Reihenfolge laut ROADMAP „Empfohlene Reihenfolge“: zuerst 10.3 und 10.4 (Python, ohne GPU), dann 10.2, 10.5, Proxy-Lauf, 10.1 (sobald `dye.json` aus elliDFT vorliegt), 10.6. Parallel entsteht in elliDFT der QM-Teil (`docs/Parametrisierung-Farbstoffe.md` dort).
 1. Validierung GBn2 + OL21 (OQ-15: Duplex-Stabilität, Hairpin-Faltung) oder nächste Erweiterung
    (Cell-List, ImageChargeForce, CG, MD↔FEM) – Entscheidung des Projektinhabers;
    OQ-14/15/16/17 entscheiden; PRs #1 → #6, #9 → #13 nacheinander mergen.
@@ -234,3 +237,4 @@ ADR 0007 → **0009** (Mixed Precision), unsere OQ-08…11 → **OQ-11…14**.
 | 2026-11-05 | Claude Opus 5.5 | Phase 8: Benchmark vs. OpenMM (32×2k Faktor 3.5), Tile-Vorauswahl, M-SHAKE/RATTLE; Review umgesetzt, 94/94 Tests grün. |
 | 2026-11-05 | Claude Opus 5.5 | Phase 7 implementiert (PR #10): Builder, Checkpoints, DCD/HDF5, Analyse, Beispiel + End-to-End-Test; Review umgesetzt. |
 | 2026-11-05 | Claude Opus 5.5 | Nachrüstung Phasen 2/4/6 (PR #9): Wandformen + Mischungsregeln, nichtlineares GC, κ-Cutoff + Bildsumme, Kugelschnitt-Verschmierung, optische Normierung; Review umgesetzt. Offen: zwei `reference`-Tests aus Phase 6 (s. o.). |
+| 2026-12-16 | Claude (Planung) | Anwendungsfall FAM-Thiol-Aptamer auf Gold geplant: `docs/ANWENDUNGSFALL_FAM_GOLD.md`, ADR 0013–0015 (Proposed), ROADMAP Phase 10 (Vorschlag), OQ-18…23. **Abweichung festgestellt:** ROADMAP Phase 7 Aufgabe 2 nennt eine optionale SAM/MCH-Wand, im Code ist sie nicht vorhanden (Phase 7 ohne sie abgenommen); jetzt als OQ-20/ADR 0014 erfasst. Nur Dokumentation, keine Tests ausgeführt (keine GPU in dieser Sitzung). Repo-Stand geprüft: README, STATUS, ROADMAP, OPEN_QUESTIONS, PHYSICS_MODEL, Python-API. |
